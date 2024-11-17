@@ -128,3 +128,7 @@ We changed the response of some of the methods:
 - Created a new model for the connection strings table on MySQL: this is used to retrieved the string for the Oracle connections, because after NodeJS was updated it was throwing an error about how the old way of connecting was doing it.
 - Change all method to use two queries before executing the Oracle query: one query is for returning the credentials depending on whether or not the database to be used is REPSALPROD or MESSALPROD; the other, is to return the connection string for that database (depending of the use from the API other Oracle databases will be added using this same approach).
 - Some fixes to security and stability.
+
+
+# Changes done on 16/11/2024 BIS
+- Modified package.json file: production and development env files were switch up, so for production it was using the development variable, and for development it was using production's.
