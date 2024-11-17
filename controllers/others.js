@@ -24,6 +24,9 @@ let hourActual;
 let minutesActual;
 let secondsActual;
 
+let credentials;
+let connectionString;
+
 //Array de valores que se van a insertar en una tabla
 const arrayValuesToInsert = Array();
 
@@ -58,31 +61,42 @@ exports.getRejectCodes = (req, res, next) => {
     "WHERE STEP_NAME = :v0";
 
   //Ejecutando consulta en la base de datos
-  RepmesTables.credentialResults("MESSALPROD").then((results) =>
-    RepmesTables.connectionRepmes(results, "MESSALPROD")
-      .then((results) => {
-        results.getConnection().then((oracleDbConnection) => {
-          oracleDbConnection
-            .execute(sql, [rejectCodesStep])
-            .then((results) => {
-              results.rows.push(responseToSend);
-              res.status(200).json(results.rows);
-            })
-            .catch((error) => {
-              res.status(422).json({
-                MENSAJE: error.message,
-                ERRORES: error,
-              });
+  try {
+    RepmesTables.credentialResults("MESSALPROD").then((results) => {
+      credentials = results;
+
+      RepmesTables.connectionString("MESSALPROD").then((results) => {
+        RepmesTables.connectionRepmes(credentials, results)
+          .then((results) => {
+            results.getConnection().then((oracleDbConnection) => {
+              oracleDbConnection
+                .execute(sql, [rejectCodesStep])
+                .then((results) => {
+                  results.rows.push(responseToSend);
+                  res.status(200).json(results.rows);
+                })
+                .catch((error) => {
+                  res.status(422).json({
+                    MENSAJE: error.message,
+                    ERRORES: error,
+                  });
+                });
             });
-        });
-      })
-      .catch((error) => {
-        res.status(422).json({
-          MENSAJE: error.message,
-          ERRORES: error.array(),
-        });
-      })
-  );
+          })
+          .catch((error) => {
+            res.status(422).json({
+              MENSAJE: error.message,
+              ERRORES: error.array(),
+            });
+          });
+      });
+    });
+  } catch (error) {
+    res.status(400).json({
+      MENSAJE: error.message,
+      ERRORES: error.array(),
+    });
+  }
 };
 
 ///Información de la recete de AcidClean para los lotes de proceso quimico
@@ -123,30 +137,41 @@ exports.getBatchRecipe = (req, res, next) => {
     "WHERE A.APPID = :v0 AND H.KEYDATA = 'QTY_PALLETS' AND I.STATE = 'Active'";
 
   //Ejecutando consulta en la base de datos
-  RepmesTables.credentialResults("MESSALPROD").then((results) =>
-    RepmesTables.connectionRepmes(results, "MESSALPROD")
-      .then((results) => {
-        results.getConnection().then((oracleDbConnection) => {
-          oracleDbConnection
-            .execute(sql, [batch])
-            .then((results) => {
-              res.status(200).json(results.rows);
-            })
-            .catch((error) => {
-              res.status(422).json({
-                MENSAJE: error.message,
-                ERRORES: error,
-              });
+  try {
+    RepmesTables.credentialResults("MESSALPROD").then((results) => {
+      credentials = results;
+
+      RepmesTables.connectionString("MESSALPROD").then((results) => {
+        RepmesTables.connectionRepmes(credentials, results)
+          .then((results) => {
+            results.getConnection().then((oracleDbConnection) => {
+              oracleDbConnection
+                .execute(sql, [batch])
+                .then((results) => {
+                  res.status(200).json(results.rows);
+                })
+                .catch((error) => {
+                  res.status(422).json({
+                    MENSAJE: error.message,
+                    ERRORES: error,
+                  });
+                });
             });
-        });
-      })
-      .catch((error) => {
-        res.status(422).json({
-          MENSAJE: error.message,
-          ERRORES: error.array(),
-        });
-      })
-  );
+          })
+          .catch((error) => {
+            res.status(422).json({
+              MENSAJE: error.message,
+              ERRORES: error.array(),
+            });
+          });
+      });
+    });
+  } catch (error) {
+    res.status(400).json({
+      MENSAJE: error.message,
+      ERRORES: error.array(),
+    });
+  }
 };
 
 ///Retorna el nombre asociado al badge en la tabla FWCATNS_OPERATORS. De no existir retorna un espacio en blanco
@@ -170,30 +195,41 @@ exports.getOperatorName = (req, res, next) => {
      WHERE PERSONAL_ID = :v0`;
 
   //Ejecutando consulta en la base de datos
-  RepmesTables.credentialResults("MESSALPROD").then((results) =>
-    RepmesTables.connectionRepmes(results, "MESSALPROD")
-      .then((results) => {
-        results.getConnection().then((oracleDbConnection) => {
-          oracleDbConnection
-            .execute(sql, [badge])
-            .then((results) => {
-              res.status(200).json(results.rows);
-            })
-            .catch((error) => {
-              res.status(422).json({
-                MENSAJE: error.message,
-                ERRORES: error,
-              });
+  try {
+    RepmesTables.credentialResults("MESSALPROD").then((results) => {
+      credentials = results;
+
+      RepmesTables.connectionString("MESSALPROD").then((results) => {
+        RepmesTables.connectionRepmes(credentials, results)
+          .then((results) => {
+            results.getConnection().then((oracleDbConnection) => {
+              oracleDbConnection
+                .execute(sql, [badge])
+                .then((results) => {
+                  res.status(200).json(results.rows);
+                })
+                .catch((error) => {
+                  res.status(422).json({
+                    MENSAJE: error.message,
+                    ERRORES: error,
+                  });
+                });
             });
-        });
-      })
-      .catch((error) => {
-        res.status(422).json({
-          MENSAJE: error.message,
-          ERRORES: error.array(),
-        });
-      })
-  );
+          })
+          .catch((error) => {
+            res.status(422).json({
+              MENSAJE: error.message,
+              ERRORES: error.array(),
+            });
+          });
+      });
+    });
+  } catch (error) {
+    res.status(400).json({
+      MENSAJE: error.message,
+      ERRORES: error.array(),
+    });
+  }
 };
 
 ///Cantidad de ubicaciones disponibles para un Buffer determinado
@@ -225,54 +261,67 @@ exports.getAvailableLocators = (req, res, next) => {
     "WHERE BUFFER = :v0 AND OCCUPIED = 0 AND CAPACITY = 1 AND CURRENT_LOT IS NULL";
 
   //Ejecutando consulta en la base de datos
-  RepmesTables.credentialResults("MESSALPROD").then((results) =>
-    RepmesTables.connectionRepmes(results, "MESSALPROD")
-      .then((results) => {
-        connectionResource = results;
-        //Retorna las ubicaciones que están disponibles, el último usuario que modificó el estado de la ubicación y la hora en que sucedió
-        results.getConnection().then((oracleDbConnection) => {
-          oracleDbConnection
-            .execute(sql, [buffer])
-            .then((results) => {
-              protoResponse = results.rows;
-            }) //Obtiene el total de ubicaciones que se consideran disponibles
-            .then((results) => {
-              connectionResource.getConnection().then((oracleDbConnection) => {
-                sql =
-                  "SELECT COUNT(*) Total_Ubicaciones_Disponibles " +
-                  "FROM FW_PROD.FWCATNS_LOCATIONS " +
-                  "WHERE BUFFER = :v0 AND OCCUPIED = 0 AND CAPACITY = 1 AND CURRENT_LOT IS NULL";
+  try {
+    RepmesTables.credentialResults("MESSALPROD").then((results) => {
+      credentials = results;
 
-                oracleDbConnection
-                  .execute(sql, [buffer])
-                  .then((results) => {
-                    protoResponse.push(results.rows);
-                    protoResponse.push(responseToSend);
-                    res.status(200).json(protoResponse);
-                  })
-                  .catch((error) => {
-                    res.status(422).json({
-                      MENSAJE: error.message,
-                      ERRORES: error,
+      RepmesTables.connectionString("MESSALPROD").then((results) => {
+        RepmesTables.connectionRepmes(credentials, results)
+          .then((results) => {
+            connectionResource = results;
+            //Retorna las ubicaciones que están disponibles, el último usuario que modificó el estado de la ubicación y la hora en que sucedió
+            results.getConnection().then((oracleDbConnection) => {
+              oracleDbConnection
+                .execute(sql, [buffer])
+                .then((results) => {
+                  protoResponse = results.rows;
+                }) //Obtiene el total de ubicaciones que se consideran disponibles
+                .then((results) => {
+                  connectionResource
+                    .getConnection()
+                    .then((oracleDbConnection) => {
+                      sql =
+                        "SELECT COUNT(*) Total_Ubicaciones_Disponibles " +
+                        "FROM FW_PROD.FWCATNS_LOCATIONS " +
+                        "WHERE BUFFER = :v0 AND OCCUPIED = 0 AND CAPACITY = 1 AND CURRENT_LOT IS NULL";
+
+                      oracleDbConnection
+                        .execute(sql, [buffer])
+                        .then((results) => {
+                          protoResponse.push(results.rows);
+                          protoResponse.push(responseToSend);
+                          res.status(200).json(protoResponse);
+                        })
+                        .catch((error) => {
+                          res.status(422).json({
+                            MENSAJE: error.message,
+                            ERRORES: error,
+                          });
+                        });
                     });
+                })
+                .catch((error) => {
+                  res.status(422).json({
+                    MENSAJE: error.message,
+                    ERRORES: error,
                   });
-              });
-            })
-            .catch((error) => {
-              res.status(422).json({
-                MENSAJE: error.message,
-                ERRORES: error,
-              });
+                });
             });
-        });
-      })
-      .catch((error) => {
-        res.status(422).json({
-          MENSAJE: error.message,
-          ERRORES: error.array(),
-        });
-      })
-  );
+          })
+          .catch((error) => {
+            res.status(422).json({
+              MENSAJE: error.message,
+              ERRORES: error.array(),
+            });
+          });
+      });
+    });
+  } catch (error) {
+    res.status(400).json({
+      MENSAJE: error.message,
+      ERRORES: error.array(),
+    });
+  }
 };
 
 ///Retorna información de ubicaciones de buffer según petición del usuario. Las consultas se generan basados en estos parámetros
@@ -558,33 +607,42 @@ exports.getLocationInformation = (req, res, next) => {
     //Cualquiera que no sea Conformal y solo las que se seleccionaron (sino todas las ubicaciones)
   }
 
-  console.log(sql);
-
   //Ejecutando consulta en la base de datos
-  RepmesTables.credentialResults("MESSALPROD").then((results) =>
-    RepmesTables.connectionRepmes(results, "MESSALPROD")
-      .then((results) => {
-        results.getConnection().then((oracleDbConnection) => {
-          oracleDbConnection
-            .execute(sql)
-            .then((results) => {
-              res.status(200).json(results.rows);
-            })
-            .catch((error) => {
-              res.status(422).json({
-                MENSAJE: error.message,
-                ERRORES: error,
-              });
+  try {
+    RepmesTables.credentialResults("MESSALPROD").then((results) => {
+      credentials = results;
+
+      RepmesTables.connectionString("MESSALPROD").then((results) => {
+        RepmesTables.connectionRepmes(credentials, results)
+          .then((results) => {
+            results.getConnection().then((oracleDbConnection) => {
+              oracleDbConnection
+                .execute(sql)
+                .then((results) => {
+                  res.status(200).json(results.rows);
+                })
+                .catch((error) => {
+                  res.status(422).json({
+                    MENSAJE: error.message,
+                    ERRORES: error,
+                  });
+                });
             });
-        });
-      })
-      .catch((error) => {
-        res.status(422).json({
-          MENSAJE: error.code,
-          ERRORES: error.message,
-        });
-      })
-  );
+          })
+          .catch((error) => {
+            res.status(422).json({
+              MENSAJE: error.message,
+              ERRORES: error.array(),
+            });
+          });
+      });
+    });
+  } catch (error) {
+    res.status(400).json({
+      MENSAJE: error.message,
+      ERRORES: error.array(),
+    });
+  }
 };
 
 /****************************** POST methods **********************************/
@@ -664,100 +722,114 @@ exports.postNewLocators = (req, res, next) => {
   sql =
     "SELECT USERNAME, NICKNAME FROM FW_PROD.FWUSERPROFILE WHERE USERNAME = :v1";
 
-  RepmesTables.credentialResults("MESSALPROD").then((results) =>
-    RepmesTables.connectionRepmes(results, "MESSALPROD")
-      .then((results) => {
-        results.getConnection().then((oracleDbConnection) => {
-          oracleDbConnection
-            .execute(sql, [user])
-            .then((results) => {
-              if (results.rows.length === 0) {
-                const error = new Error(
-                  "No se encontró ningún registro para el usuario ingresado. Verifique que fue escrito de forma correcta y pruebe de nuevo."
-                );
+  //Ejecutando consulta a base de datos.
+  try {
+    RepmesTables.credentialResults("MESSAL_PROD_RW").then((results) => {
+      credentials = results;
 
-                error.statusCode = 404;
-                throw error;
-              }
+      RepmesTables.connectionString("MESSALPROD").then((results) => {
+        connectionString = results;
 
-              if (results.rows[0]["NICKNAME"] === null) {
-                commitingUser = results.rows[0]["USERNAME"];
-              } else {
-                commitingUser = results.rows[0]["NICKNAME"];
-              }
-
-              //Formando la sentencia para número desconocido de valores
-              sql =
-                "INSERT INTO FW_PROD.FWCATNS_LOCATIONS VALUES(:v1, :v2, :v3, :v4, :v5, :v6, :v7)";
-
-              for (let index = 0; index < locator.length; index++) {
-                //Valores a insertar en tabla
-                arrayValuesToInsert[index] = [
-                  buffer[index], //Tipo de bodega
-                  locator[index], //Ubicación física en bodega
-                  null, //Lote actual en ubicación
-                  0, //Ocupado (sí, no)
-                  1, //Disponibilidad (sí, no)
-                  commitingUser, //Usuario que agregó las ubicaciones
-                  formattedDate, //Fecha en la que se realizó la inserción
-                ];
-              }
-
-              const executionOptions = {
-                autoCommit: true,
-                batcheErrors: true,
-                bindDefs: [
-                  { type: oracledb.STRING, maxSize: 8 },
-                  { type: oracledb.STRING, maxSize: 8 },
-                  { type: oracledb.STRING, maxSize: 15 },
-                  { type: oracledb.NUMBER },
-                  { type: oracledb.NUMBER },
-                  { type: oracledb.STRING, maxSize: 100 },
-                  { type: oracledb.STRING, maxSize: 18 },
-                ],
-              };
-
-              //Inserta datos en la tabla
-              RepmesTables.connectionMesRW()
+        RepmesTables.connectionRepmes(credentials, connectionString)
+          .then((results) => {
+            results.getConnection().then((oracleDbConnection) => {
+              oracleDbConnection
+                .execute(sql, [user])
                 .then((results) => {
-                  results.getConnection().then((oracleDbConnection) => {
-                    oracleDbConnection
-                      .executeMany(sql, arrayValuesToInsert, executionOptions)
-                      .then((results) => {
-                        if (results.rowsAffected > 0) {
-                          res.status(200).json(results.rows);
-                        }
-                      })
-                      .catch((error) => {
-                        res.status(422).json({
-                          MENSAJE: error.message,
-                          ERRORES: error,
-                        });
+                  if (results.rows.length === 0) {
+                    const error = new Error(
+                      "No se encontró ningún registro para el usuario ingresado. Verifique que fue escrito de forma correcta y pruebe de nuevo."
+                    );
+
+                    error.statusCode = 404;
+                    throw error;
+                  }
+
+                  if (results.rows[0]["NICKNAME"] === null) {
+                    commitingUser = results.rows[0]["USERNAME"];
+                  } else {
+                    commitingUser = results.rows[0]["NICKNAME"];
+                  }
+
+                  //Formando la sentencia para número desconocido de valores
+                  sql =
+                    "INSERT INTO FW_PROD.FWCATNS_LOCATIONS VALUES(:v1, :v2, :v3, :v4, :v5, :v6, :v7)";
+
+                  for (let index = 0; index < locator.length; index++) {
+                    //Valores a insertar en tabla
+                    arrayValuesToInsert[index] = [
+                      buffer[index], //Tipo de bodega
+                      locator[index], //Ubicación física en bodega
+                      null, //Lote actual en ubicación
+                      0, //Ocupado (sí, no)
+                      1, //Disponibilidad (sí, no)
+                      commitingUser, //Usuario que agregó las ubicaciones
+                      formattedDate, //Fecha en la que se realizó la inserción
+                    ];
+                  }
+
+                  const executionOptions = {
+                    autoCommit: true,
+                    batcheErrors: true,
+                    bindDefs: [
+                      { type: oracledb.STRING, maxSize: 8 },
+                      { type: oracledb.STRING, maxSize: 8 },
+                      { type: oracledb.STRING, maxSize: 15 },
+                      { type: oracledb.NUMBER },
+                      { type: oracledb.NUMBER },
+                      { type: oracledb.STRING, maxSize: 100 },
+                      { type: oracledb.STRING, maxSize: 18 },
+                    ],
+                  };
+
+                  //Inserta datos en la tabla
+                  RepmesTables.connectionRepmes(credentials, connectionString)
+                    .then((results) => {
+                      results.getConnection().then((oracleDbConnection) => {
+                        oracleDbConnection
+                          .executeMany(sql, arrayValuesToInsert, executionOptions)
+                          .then((results) => {
+                            if (results.rowsAffected > 0) {
+                              res.status(200).json(results.rows);
+                            }
+                          })
+                          .catch((error) => {
+                            res.status(422).json({
+                              MENSAJE: error.message,
+                              ERRORES: error,
+                            });
+                          });
                       });
-                  });
+                    })
+                    .catch((error) => {
+                      res.status(422).json({
+                        MENSAJE: error.message,
+                        ERRORES: error.array(),
+                      });
+                    });
                 })
                 .catch((error) => {
                   res.status(422).json({
                     MENSAJE: error.message,
-                    ERRORES: error.array(),
+                    ERRORES: error,
                   });
                 });
-            })
-            .catch((error) => {
-              res.status(422).json({
-                MENSAJE: error.message,
-                ERRORES: error,
-              });
             });
-        });
-      })
-      .catch((error) => {
-        res.status(422).json({
-          MENSAJE: error.message,
-          ERRORES: error.array(),
-        });
-      })
-  );
+          })
+          .catch((error) => {
+            res.status(422).json({
+              MENSAJE: error.message,
+              ERRORES: error.array(),
+            });
+          });
+      });
+    });
+  } catch (error) {
+    res.status(400).json({
+      MENSAJE: error.message,
+      ERRORES: error.array(),
+    });
+  }
 };
 
 /************************************* PUT methods ****************************************/
@@ -849,98 +921,112 @@ exports.putUpdateLocators = (req, res, next) => {
   sql =
     "SELECT USERNAME, NICKNAME FROM FW_PROD.FWUSERPROFILE WHERE USERNAME = :v1 AND USERGROUP = 'Universal'";
 
-  RepmesTables.credentialResults("MESSALPROD").then((results) =>
-    RepmesTables.connectionRepmes(results, "MESSALPROD")
-      .then((results) => {
-        results.getConnection().then((oracleDbConnection) => {
-          oracleDbConnection
-            .execute(sql, [user])
-            .then((results) => {
-              if (results.rows.length === 0) {
-                const error = new Error(
-                  "No se encontró ningún registro para el usuario ingresado. Verifique que fue escrito de forma correcta y pruebe de nuevo."
-                );
+  //Ejecuta la consulta a la base de datos.
+  try {
+    RepmesTables.credentialResults("MESSAL_PROD_RW").then((results) => {
+      credentials = results;
 
-                error.statusCode = 404;
-                throw error;
-              }
+      RepmesTables.connectionString("MESSALPROD").then((results) => {
+        connectionString = results;
 
-              if (results.rows[0]["NICKNAME"] === null) {
-                commitingUser = user;
-              } else {
-                commitingUser = results.rows[0]["NICKNAME"];
-              }
-
-              //Formando la sentencia para número desconocido de valores
-              sql =
-                "UPDATE FW_PROD.FWCATNS_LOCATIONS " +
-                "SET CURRENT_LOT = :v1, OCCUPIED = :v2, CAPACITY = :v3, USERID = :v4, TIMEOFCHANGE = :v5 " +
-                "WHERE LOCATION = :v6 AND BUFFER = '" + bufferType + "'";
-
-              for (let index = 0; index < locator.length - 1; index++) {
-                //Valores a insertar en tabla
-                arrayValuesToModify[index] = [
-                  batch[index], //Lote actual en ubicación
-                  occupied[index], //Ocupado (sí, no)
-                  capacity[index], //Disponibilidad (sí, no)
-                  commitingUser, //Usuario que agregó las ubicaciones
-                  formattedDate, //Fecha en la que se realizó la inserción
-                  locator[index], //Ubicación física en bodega,
-                ];
-              }
-
-              const executionOptions = {
-                autoCommit: true,
-                batcheErrors: true,
-                bindDefs: [
-                  { type: oracledb.STRING, maxSize: 15 },
-                  { type: oracledb.NUMBER },
-                  { type: oracledb.NUMBER },
-                  { type: oracledb.STRING, maxSize: 100 },
-                  { type: oracledb.STRING, maxSize: 18 },
-                  { type: oracledb.STRING, maxSize: 18 },
-                ],
-              };
-
-              //Inserta datos en la tabla
-              RepmesTables.connectionMesRW()
+        RepmesTables.connectionRepmes(credentials, connectionString)
+          .then((results) => {
+            results.getConnection().then((oracleDbConnection) => {
+              oracleDbConnection
+                .execute(sql, [user])
                 .then((results) => {
-                  results.getConnection().then((oracleDbConnection) => {
-                    oracleDbConnection
-                      .executeMany(sql, arrayValuesToModify, executionOptions)
-                      .then((results) => {
-                        if (results.rowsAffected > 0) {
-                          res.status(200).json(results.rows);
-                        }
-                      })
-                      .catch((error) => {
-                        res.status(422).json({
-                          MENSAJE: error.message,
-                          ERRORES: error,
-                        });
+                  if (results.rows.length === 0) {
+                    const error = new Error(
+                      "No se encontró ningún registro para el usuario ingresado. Verifique que fue escrito de forma correcta y pruebe de nuevo."
+                    );
+
+                    error.statusCode = 404;
+                    throw error;
+                  }
+
+                  if (results.rows[0]["NICKNAME"] === null) {
+                    commitingUser = user;
+                  } else {
+                    commitingUser = results.rows[0]["NICKNAME"];
+                  }
+
+                  //Formando la sentencia para número desconocido de valores
+                  sql =
+                    "UPDATE FW_PROD.FWCATNS_LOCATIONS " +
+                    "SET CURRENT_LOT = :v1, OCCUPIED = :v2, CAPACITY = :v3, USERID = :v4, TIMEOFCHANGE = :v5 " +
+                    "WHERE LOCATION = :v6 AND BUFFER = '" + bufferType + "'";
+
+                  for (let index = 0; index < locator.length - 1; index++) {
+                    //Valores a insertar en tabla
+                    arrayValuesToModify[index] = [
+                      batch[index], //Lote actual en ubicación
+                      occupied[index], //Ocupado (sí, no)
+                      capacity[index], //Disponibilidad (sí, no)
+                      commitingUser, //Usuario que agregó las ubicaciones
+                      formattedDate, //Fecha en la que se realizó la inserción
+                      locator[index], //Ubicación física en bodega,
+                    ];
+                  }
+
+                  const executionOptions = {
+                    autoCommit: true,
+                    batcheErrors: true,
+                    bindDefs: [
+                      { type: oracledb.STRING, maxSize: 15 },
+                      { type: oracledb.NUMBER },
+                      { type: oracledb.NUMBER },
+                      { type: oracledb.STRING, maxSize: 100 },
+                      { type: oracledb.STRING, maxSize: 18 },
+                      { type: oracledb.STRING, maxSize: 18 },
+                    ],
+                  };
+
+                  //Inserta datos en la tabla
+                  RepmesTables.connectionRepmes(credentials, connectionString)
+                    .then((results) => {
+                      results.getConnection().then((oracleDbConnection) => {
+                        oracleDbConnection
+                          .executeMany(sql, arrayValuesToModify, executionOptions)
+                          .then((results) => {
+                            if (results.rowsAffected > 0) {
+                              res.status(200).json(results.rows);
+                            }
+                          })
+                          .catch((error) => {
+                            res.status(422).json({
+                              MENSAJE: error.message,
+                              ERRORES: error,
+                            });
+                          });
                       });
-                  });
+                    })
+                    .catch((error) => {
+                      res.status(422).json({
+                        MENSAJE: error.message,
+                        ERRORES: error.array(),
+                      });
+                    });
                 })
                 .catch((error) => {
                   res.status(422).json({
                     MENSAJE: error.message,
-                    ERRORES: error.array(),
+                    ERRORES: error,
                   });
                 });
-            })
-            .catch((error) => {
-              res.status(422).json({
-                MENSAJE: error.message,
-                ERRORES: error,
-              });
             });
-        });
-      })
-      .catch((error) => {
-        res.status(422).json({
-          MENSAJE: error.code,
-          ERRORES: error.message,
-        });
-      })
-  );
+          })
+          .catch((error) => {
+            res.status(422).json({
+              MENSAJE: error.message,
+              ERRORES: error.array(),
+            });
+          });
+      });
+    });
+  } catch (error) {
+    res.status(400).json({
+      MENSAJE: error.message,
+      ERRORES: error.array(),
+    });
+  }
 };

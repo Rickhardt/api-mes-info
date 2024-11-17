@@ -1,6 +1,7 @@
 //Native Nodejs modules
 const path = require("path");
 const https = require("https");
+const cors = require("cors");
 
 //third-party packages
 const express = require("express");
@@ -8,6 +9,7 @@ const bodyParser = require("body-parser");
 const helmet = require("helmet");
 const morgan = require("morgan");
 const fs = require("fs");
+const dotEnv = require('dotenv').config();
 
 //Custom references
 const repmesRoutes = require("./routes/repmes");
@@ -15,8 +17,8 @@ const mesRoutes = require("./routes/mesprod");
 const otherRoutes = require("./routes/others");
 const errorController = require("./controllers/404");
 
-/*const privateKey = fs.readFileSync(__dirname + "/avxslv.com.key", "utf8");
-const certificate = fs.readFileSync(__dirname + "/avxslv.com.crt", "utf8");*/
+const privateKey = fs.readFileSync(__dirname + "/avxslv.com.key", "utf8");
+const certificate = fs.readFileSync(__dirname + "/avxslv.com.crt", "utf8");
 
 const app = express();
 const accessLogStream = fs.createWriteStream(
@@ -24,8 +26,17 @@ const accessLogStream = fs.createWriteStream(
   { flags: "a" }
 );
 
+var corsOptions = {
+  "origin": "https://fwrulesapi.avxels.com:8500",
+  "methods": "GET,PUT,POST",
+  "preflightContinue": true,
+  "optionsSuccessStatus": 200
+}
+
 app.set("view engine", "ejs");
 app.set("views", "views");
+
+app.use(cors(corsOptions));
 
 app.use(
   "/css",
@@ -61,5 +72,5 @@ app.use("/mes", mesRoutes);
 app.use(otherRoutes);
 app.use(errorController.get404);
 
-//https.createServer({ key: privateKey, cert: certificate }, app).listen(2000);
-app.listen(2000);
+https.createServer({ key: privateKey, cert: certificate }, app).listen(2000);
+//app.listen(2000);

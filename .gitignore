@@ -5,3 +5,4 @@ avxslv.com.key
 avxslv.com.ca.crt
 avxslv.com.csr
 nodemon.json
+*.env

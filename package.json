@@ -5,14 +5,16 @@
   "main": "index.js",
   "scripts": {
     "test": "echo \"Error: no test specified\" && exit 1",
-    "start": "nodemon app.js",
-    "start-server": "node app.js"
+    "start": "NODE_ENV=production node --env-file=development.env app.js",
+    "start-dev-server": "nodemon --env-file=production.env app.js"
   },
   "author": "Ricardo Meléndez",
   "license": "ISC",
   "dependencies": {
     "body-parser": "^1.20.1",
     "bootstrap": "^5.2.3",
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.5",
     "ejs": "^3.1.8",
     "express": "^4.18.2",
     "express-validator": "^6.14.2",

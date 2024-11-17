@@ -120,3 +120,11 @@ This method can process only 1 batch at a time. Is a GET method.
 
 We changed the response of some of the methods:
     - The additional message sent with some of the methods (like getBatchActualPosition) is not longer sent. It was counterproductive (And, honestly, unncecessary). So now, the message is only the information returned by the query.
+
+
+# Changes done on 16/11/2024
+- Added environment variables to the API: added two files (that are not commited to the repository for security reasons) one used during production and the other when debugging or modifying/adding features.
+- With these environment varible I substituted the way SQL is used: values are read from the environmental variables and no longer from hard-coded values.
+- Created a new model for the connection strings table on MySQL: this is used to retrieved the string for the Oracle connections, because after NodeJS was updated it was throwing an error about how the old way of connecting was doing it.
+- Change all method to use two queries before executing the Oracle query: one query is for returning the credentials depending on whether or not the database to be used is REPSALPROD or MESSALPROD; the other, is to return the connection string for that database (depending of the use from the API other Oracle databases will be added using this same approach).
+- Some fixes to security and stability.

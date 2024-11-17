@@ -6,6 +6,8 @@ const RepmesTables = require("../util/database");
 let product;
 let sql = "";
 
+let credentials;
+
 //Atributos de un producto. Solo se retorna información si existe una versión activa.
 exports.getProductAttributes = (req, res, next) => {
   const errors = validationResult(req);
@@ -58,32 +60,42 @@ exports.getProductAttributes = (req, res, next) => {
   sql += ") AND C.REVSTATE = 'Active'";
 
   //Ejecutando consulta en la base de datos
-  RepmesTables.credentialResults("MESSALPROD").then((results) =>
-    RepmesTables.connectionRepmes(results, "MESSALPROD")
-      .then((results) => {
-        results.getConnection().then((oracleDbConnection) => {
-          oracleDbConnection
-            .execute(sql, product)
-            .then((results) => {
-              results.rows.push(responseToSend);
-              res.status(200).json(results.rows);
-            })
-            .catch((error) => {
-              res.status(422).json({
-                MENSAJE: error.message,
-                ERRORES: error,
-              });
+  try {
+    RepmesTables.credentialResults("MESSALPROD").then((results) => {
+      credentials = results;
+
+      RepmesTables.connectionString("MESSALPROD").then((results) => {
+        RepmesTables.connectionRepmes(credentials, results)
+          .then((results) => {
+            results.getConnection().then((oracleDbConnection) => {
+              oracleDbConnection
+                .execute(sql, product)
+                .then((results) => {
+                  results.rows.push(responseToSend);
+                  res.status(200).json(results.rows);
+                })
+                .catch((error) => {
+                  res.status(422).json({
+                    MENSAJE: error.message,
+                    ERRORES: error,
+                  });
+                });
             });
-        });
-      })
-      .catch((error) => {
-        res.status(422).json({
-          MENSAJE:
-            "Existió un error al ejecutar la consulta. Verifique el mensaje adicional en esta respuesta para más detalles",
-          ERRORES: error.array(),
-        });
-      })
-  );
+          })
+          .catch((error) => {
+            res.status(422).json({
+              MENSAJE: error.message,
+              ERRORES: error.array(),
+            });
+          });
+      });
+    });
+  } catch (error) {
+    res.status(400).json({
+      MENSAJE: error.message,
+      ERRORES: error.array(),
+    });
+  }
 };
 
 //Process plans asociados a un producto. Solo se retorna información si existe una versión activa del producto.
@@ -156,30 +168,40 @@ exports.getProcessPlans = (req, res, next) => {
   sql += ")";
 
   //Ejecutando consulta en la base de datos
-  RepmesTables.credentialResults("MESSALPROD").then((results) =>
-    RepmesTables.connectionRepmes(results, "MESSALPROD")
-      .then((results) => {
-        results.getConnection().then((oracleDbConnection) => {
-          oracleDbConnection
-            .execute(sql, product)
-            .then((results) => {
-              results.rows.push(responseToSend);
-              res.status(200).json(results.rows);
-            })
-            .catch((error) => {
-              res.status(422).json({
-                MENSAJE: error.message,
-                ERRORES: error,
-              });
+  try {
+    RepmesTables.credentialResults("MESSALPROD").then((results) => {
+      credentials = results;
+
+      RepmesTables.connectionString("MESSALPROD").then((results) => {
+        RepmesTables.connectionRepmes(credentials, results)
+          .then((results) => {
+            results.getConnection().then((oracleDbConnection) => {
+              oracleDbConnection
+                .execute(sql, product)
+                .then((results) => {
+                  results.rows.push(responseToSend);
+                  res.status(200).json(results.rows);
+                })
+                .catch((error) => {
+                  res.status(422).json({
+                    MENSAJE: error.message,
+                    ERRORES: error,
+                  });
+                });
             });
-        });
-      })
-      .catch((error) => {
-        res.status(422).json({
-          MENSAJE:
-            "Existió un error al ejecutar la consulta. Verifique el mensaje adicional en esta respuesta para más detalles",
-          ERRORES: error.array(),
-        });
-      })
-  );
+          })
+          .catch((error) => {
+            res.status(422).json({
+              MENSAJE: error.message,
+              ERRORES: error.array(),
+            });
+          });
+      });
+    });
+  } catch (error) {
+    res.status(400).json({
+      MENSAJE: error.message,
+      ERRORES: error.array(),
+    });
+  }
 };

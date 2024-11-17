@@ -9,6 +9,7 @@ let batch;
 let test;
 let contador;
 let sql;
+let credentials;
 
 ///Información acerca del estado, último paso y última ubicación de un lote hasta el último TrackOut
 ///Extraído de REPMES
@@ -65,24 +66,42 @@ exports.getBatchInfo = (req, res, next) => {
   sql += ")";
 
   //Ejecutando consulta en la base de datos
-  RepmesTables.credentialResults("REPSALPROD_RM").then((results) =>
-    RepmesTables.connectionRepmes(results, "REPSALPROD").then((results) => {
-      results.getConnection().then((oracleDbConnection) => {
-        oracleDbConnection
-          .execute(sql, batch)
+  try {
+    RepmesTables.credentialResults("REPSALPROD_RM").then((results) => {
+      credentials = results;
+
+      RepmesTables.connectionString("REPSALPROD").then((results) => {
+        RepmesTables.connectionRepmes(credentials, results)
           .then((results) => {
-            //results.rows.push(responseToSend);
-            res.status(200).json(results.rows);
+            results.getConnection().then((oracleDbConnection) => {
+              oracleDbConnection
+                .execute(sql, batch)
+                .then((results) => {
+                  //results.rows.push(responseToSend);
+                  res.status(200).json(results.rows);
+                })
+                .catch((error) => {
+                  res.status(422).json({
+                    MENSAJE: error.message,
+                    ERRORES: error,
+                  });
+                });
+            });
           })
           .catch((error) => {
             res.status(422).json({
               MENSAJE: error.message,
-              ERRORES: error,
+              ERRORES: error.array(),
             });
           });
       });
-    })
-  );
+    });
+  } catch (error) {
+    res.status(400).json({
+      MENSAJE: error.message,
+      ERRORES: error.array(),
+    });
+  }
 };
 
 ///Información de los atributos de un lote hasta el último TrackOut
@@ -141,24 +160,42 @@ exports.getBatchAttrib = (req, res, next) => {
   sql += ")";
 
   //Ejecutando consulta en la base de datos
-  RepmesTables.credentialResults("REPSALPROD_RM").then((results) =>
-    RepmesTables.connectionRepmes(results, "REPSALPROD").then((results) => {
-      results.getConnection().then((oracleDbConnection) => {
-        oracleDbConnection
-          .execute(sql, batch)
+  try {
+    RepmesTables.credentialResults("REPSALPROD_RM").then((results) => {
+      credentials = results;
+
+      RepmesTables.connectionString("REPSALPROD").then((results) => {
+        RepmesTables.connectionRepmes(credentials, results)
           .then((results) => {
-            results.rows.push(responseToSend);
-            res.status(200).json(results.rows);
+            results.getConnection().then((oracleDbConnection) => {
+              oracleDbConnection
+                .execute(sql, batch)
+                .then((results) => {
+                  results.rows.push(responseToSend);
+                  res.status(200).json(results.rows);
+                })
+                .catch((error) => {
+                  res.status(422).json({
+                    MENSAJE: error.message,
+                    ERRORES: error,
+                  });
+                });
+            });
           })
           .catch((error) => {
             res.status(422).json({
               MENSAJE: error.message,
-              ERRORES: error,
+              ERRORES: error.array(),
             });
           });
       });
-    })
-  );
+    });
+  } catch (error) {
+    res.status(400).json({
+      MENSAJE: error.message,
+      ERRORES: error.array(),
+    });
+  }
 };
 
 ///Información de los pasos de un lote hasta el último TrackOut
@@ -219,24 +256,42 @@ exports.getBatchStep = (req, res, next) => {
   sql += ")";
 
   //Ejecutando consulta en la base de datos
-  RepmesTables.credentialResults("REPSALPROD_RM").then((results) =>
-    RepmesTables.connectionRepmes(results, "REPSALPROD").then((results) => {
-      results.getConnection().then((oracleDbConnection) => {
-        oracleDbConnection
-          .execute(sql, batch)
+  try {
+    RepmesTables.credentialResults("REPSALPROD_RM").then((results) => {
+      credentials = results;
+
+      RepmesTables.connectionString("REPSALPROD").then((results) => {
+        RepmesTables.connectionRepmes(credentials, results)
           .then((results) => {
-            results.rows.push(responseToSend);
-            res.status(200).json(results.rows);
+            results.getConnection().then((oracleDbConnection) => {
+              oracleDbConnection
+                .execute(sql, batch)
+                .then((results) => {
+                  results.rows.push(responseToSend);
+                  res.status(200).json(results.rows);
+                })
+                .catch((error) => {
+                  res.status(422).json({
+                    MENSAJE: error.message,
+                    ERRORES: error,
+                  });
+                });
+            });
           })
           .catch((error) => {
             res.status(422).json({
               MENSAJE: error.message,
-              ERRORES: error,
+              ERRORES: error.array(),
             });
           });
       });
-    })
-  );
+    });
+  } catch (error) {
+    res.status(400).json({
+      MENSAJE: error.message,
+      ERRORES: error.array(),
+    });
+  }
 };
 
 ///Información de los defectos de un lote hasta el último TrackOut
@@ -296,86 +351,104 @@ exports.getBatchDefects = (req, res, next) => {
   sql += ")";
 
   //Ejecutando consulta en la base de datos
-  RepmesTables.credentialResults("REPSALPROD_RM").then((results) =>
-    RepmesTables.connectionRepmes(results, "REPSALPROD").then((results) => {
-      results.getConnection().then((oracleDbConnection) => {
-        oracleDbConnection.execute(sql, batch).then((results) => {
-          //totalProcessedUnits = parseInt(results.rows[0]["QTY_PCS"]);
-          totalProcessedUnits = [];
-          sql = "";
-          let sqlCaseStatement = "";
+  try {
+    RepmesTables.credentialResults("REPSALPROD_RM").then((results) => {
+      credentials = results;
 
-          for (
-            let index = 0;
-            index < Object.keys(results.rows).length;
-            index++
-          ) {
-            totalProcessedUnits.push(results.rows[index]["QTY_PCS"]);
-          }
+      RepmesTables.connectionString("REPSALPROD").then((results) => {
+        RepmesTables.connectionRepmes(credentials, results)
+          .then((results) => {
+            results.getConnection().then((oracleDbConnection) => {
+              oracleDbConnection.execute(sql, batch).then((results) => {
+                //totalProcessedUnits = parseInt(results.rows[0]["QTY_PCS"]);
+                totalProcessedUnits = [];
+                sql = "";
+                let sqlCaseStatement = "";
 
-          sql = `SELECT BATCH, PART_TYPE, (GOOD_UNITS + SUM(SCRAP)) AS PROCESSED_UNITS, GOOD_UNITS AS GOOD_UNITS,
-                        NVL(SUM(SCRAP), 0) AS SCRAP_PER_AREA, NVL(TESTED_QTY, 0) AS TESTED_QTY,
-	                      CASE `;
+                for (
+                  let index = 0;
+                  index < Object.keys(results.rows).length;
+                  index++
+                ) {
+                  totalProcessedUnits.push(results.rows[index]["QTY_PCS"]);
+                }
 
-          for (let index = 0; index < batch.length; index++) {
-            sqlCaseStatement +=
-              "WHEN MES_STEP_NAME = 'S_ASO_CompleteScan' AND BATCH = " +
-              ":v" +
-              index.toString() +
-              " THEN (" +
-              (totalProcessedUnits[index] == null
-                ? 0
-                : totalProcessedUnits[index]) +
-              " - GOOD_UNITS) ";
-          }
+                sql = `SELECT BATCH, PART_TYPE, (GOOD_UNITS + SUM(SCRAP)) AS PROCESSED_UNITS, GOOD_UNITS AS GOOD_UNITS,
+                              NVL(SUM(SCRAP), 0) AS SCRAP_PER_AREA, NVL(TESTED_QTY, 0) AS TESTED_QTY,
+                              CASE `;
 
-          sql += sqlCaseStatement;
-          sql +=
-            "		                      ELSE 0 " +
-            "END AS REMANENTE, " +
-            "MES_STEP_NAME, STEP_DATETIME, OPERATOR, NVL(SHIFT, 0) AS SHIFT " +
-            "FROM ( " +
-            "SELECT A.BATCH, A.PART_TYPE, A.QTY_PCS AS GOOD_UNITS, " +
-            "       NVL(B.SCRAP, 0) SCRAP, B.TESTED_QTY, A.MES_STEP_NAME, B.REASON, B.D_TYPE, A.STEP_DATETIME, " +
-            "       TO_NUMBER(SUBSTR(B.OPERATOR, 1, 5)) AS OPERATOR, B.SHIFT SHIFT " +
-            "FROM " +
-            "(SELECT C.BATCH, A.PART_TYPE, C.QTY_PCS, C.MES_STEP_NAME, C.STEP_DATETIME " +
-            " FROM MANUFACT_HIST.FACT_STEP C " +
-            " INNER JOIN MANUFACT_HIST.FACT_BATCH A ON C.BATCH = A.BATCH " +
-            " WHERE A.BATCH IN (";
+                for (let index = 0; index < batch.length; index++) {
+                  sqlCaseStatement +=
+                    "WHEN MES_STEP_NAME = 'S_ASO_CompleteScan' AND BATCH = " +
+                    ":v" +
+                    index.toString() +
+                    " THEN (" +
+                    (totalProcessedUnits[index] == null
+                      ? 0
+                      : totalProcessedUnits[index]) +
+                    " - GOOD_UNITS) ";
+                }
 
-          for (let index = 0; index < batch.length; index++) {
-            if (index == 0) {
-              sql += ":v" + index.toString();
-            } else {
-              sql += ", :v" + index.toString();
-            }
-          }
+                sql += sqlCaseStatement;
+                sql +=
+                  "		                      ELSE 0 " +
+                  "END AS REMANENTE, " +
+                  "MES_STEP_NAME, STEP_DATETIME, OPERATOR, NVL(SHIFT, 0) AS SHIFT " +
+                  "FROM ( " +
+                  "SELECT A.BATCH, A.PART_TYPE, A.QTY_PCS AS GOOD_UNITS, " +
+                  "       NVL(B.SCRAP, 0) SCRAP, B.TESTED_QTY, A.MES_STEP_NAME, B.REASON, B.D_TYPE, A.STEP_DATETIME, " +
+                  "       TO_NUMBER(SUBSTR(B.OPERATOR, 1, 5)) AS OPERATOR, B.SHIFT SHIFT " +
+                  "FROM " +
+                  "(SELECT C.BATCH, A.PART_TYPE, C.QTY_PCS, C.MES_STEP_NAME, C.STEP_DATETIME " +
+                  " FROM MANUFACT_HIST.FACT_STEP C " +
+                  " INNER JOIN MANUFACT_HIST.FACT_BATCH A ON C.BATCH = A.BATCH " +
+                  " WHERE A.BATCH IN (";
 
-          sql +=
-            ")) A " +
-            "LEFT JOIN (SELECT A.BATCHNO, A.PARTTYPE, A.QTY SCRAP, A.TESTED_QTY, A.OCCURSINSTEP, A.REASON, A.D_TYPE, " +
-            "                  A.RECORDED_DATE, A.OPERATOR, A.SHIFT " +
-            "           FROM MANUFACT_HIST.FACT_SCRAPS_DEFECTS A) B ON B.BATCHNO = A.BATCH AND B.OCCURSINSTEP = A.MES_STEP_NAME) " +
-            "GROUP BY BATCH, PART_TYPE, GOOD_UNITS, TESTED_QTY, MES_STEP_NAME, OPERATOR, SHIFT, STEP_DATETIME " +
-            "ORDER BY STEP_DATETIME, BATCH";
+                for (let index = 0; index < batch.length; index++) {
+                  if (index == 0) {
+                    sql += ":v" + index.toString();
+                  } else {
+                    sql += ", :v" + index.toString();
+                  }
+                }
 
-          oracleDbConnection
-            .execute(sql, batch)
-            .then((results) => {
-              results.rows.push(responseToSend);
-              res.status(200).json(results.rows);
-            })
-            .catch((error) => {
-              res.status(422).json({
-                MENSAJE: error.message,
-                ERRORES: error,
+                sql +=
+                  ")) A " +
+                  "LEFT JOIN (SELECT A.BATCHNO, A.PARTTYPE, A.QTY SCRAP, A.TESTED_QTY, A.OCCURSINSTEP, A.REASON, A.D_TYPE, " +
+                  "                  A.RECORDED_DATE, A.OPERATOR, A.SHIFT " +
+                  "           FROM MANUFACT_HIST.FACT_SCRAPS_DEFECTS A) B ON B.BATCHNO = A.BATCH AND B.OCCURSINSTEP = A.MES_STEP_NAME) " +
+                  "GROUP BY BATCH, PART_TYPE, GOOD_UNITS, TESTED_QTY, MES_STEP_NAME, OPERATOR, SHIFT, STEP_DATETIME " +
+                  "ORDER BY STEP_DATETIME, BATCH";
+
+                oracleDbConnection
+                  .execute(sql, batch)
+                  .then((results) => {
+                    results.rows.push(responseToSend);
+                    res.status(200).json(results.rows);
+                  })
+                  .catch((error) => {
+                    res.status(422).json({
+                      MENSAJE: error.message,
+                      ERRORES: error,
+                    });
+                  });
               });
             });
-        });
+          })
+          .catch((error) => {
+            res.status(422).json({
+              MENSAJE: error.message,
+              ERRORES: error.array(),
+            });
+          });
       });
-    })
-  );
+    });
+  } catch (error) {
+    res.status(400).json({
+      MENSAJE: error.message,
+      ERRORES: error.array(),
+    });
+  }
 };
 
 /*Posición actual de un lote. Esto es tal cual aparece en el cliente
@@ -462,31 +535,42 @@ exports.getBatchActualPosition = (req, res, next) => {
   sql += ")";
 
   //Ejecutando consulta en la base de datos
-  RepmesTables.credentialResults("MESSALPROD").then((results) =>
-    RepmesTables.connectionRepmes(results, "MESSALPROD")
-      .then((results) => {
-        results.getConnection().then((oracleDbConnection) => {
-          oracleDbConnection
-            .execute(sql, batch)
-            .then((results) => {
-              //results.rows.push(responseToSend);
-              res.status(200).json(results.rows);
-            })
-            .catch((error) => {
-              res.status(422).json({
-                MENSAJE: error.message,
-                ERRORES: error,
-              });
+  try {
+    RepmesTables.credentialResults("MESSALPROD").then((results) => {
+      credentials = results;
+
+      RepmesTables.connectionString("MESSALPROD").then((results) => {
+        RepmesTables.connectionRepmes(credentials, results)
+          .then((results) => {
+            results.getConnection().then((oracleDbConnection) => {
+              oracleDbConnection
+                .execute(sql, batch)
+                .then((results) => {
+                  //results.rows.push(responseToSend);
+                  res.status(200).json(results.rows);
+                })
+                .catch((error) => {
+                  res.status(422).json({
+                    MENSAJE: error.message,
+                    ERRORES: error,
+                  });
+                });
             });
-        });
-      })
-      .catch((error) => {
-        res.status(422).json({
-          MENSAJE: error.message,
-          ERRORES: error.array(),
-        });
-      })
-  );
+          })
+          .catch((error) => {
+            res.status(422).json({
+              MENSAJE: error.message,
+              ERRORES: error.array(),
+            });
+          });
+      });
+    });
+  } catch (error) {
+    res.status(400).json({
+      MENSAJE: error.message,
+      ERRORES: error.array(),
+    });
+  }
 };
 
 /*Posición actual de un lote. Esto es tal cual aparece en el cliente
@@ -543,32 +627,50 @@ exports.getBatchActualPositionSingle = (req, res, next) => {
          INNER JOIN PART_NBR_OLD G ON G.PRODUCTNAME = A.PRODUCTNAME
          WHERE A.APPID = :v0`;
 
+
+  /* TODO
+   * Add a file similar to credentials-table.js but for connections of the Oracle tables, this should come from cadenas_conexion table
+   * This should be done on the database.js file where the Oracle connections are form.
+   */
+
+
   //Ejecutando consulta en la base de datos
-  RepmesTables.credentialResults("MESSALPROD").then((results) =>
-    RepmesTables.connectionRepmes(results, "MESSALPROD")
-      .then((results) => {
-        results.getConnection().then((oracleDbConnection) => {
-          oracleDbConnection
-            .execute(sql, [batch])
-            .then((results) => {
-              //results.rows.push(responseToSend);
-              res.status(200).json(results.rows);
-            })
-            .catch((error) => {
-              res.status(422).json({
-                MENSAJE: error.message,
-                ERRORES: error,
-              });
+  try {
+    RepmesTables.credentialResults("MESSALPROD").then((results) => {
+      credentials = results;
+
+      RepmesTables.connectionString("MESSALPROD").then((results) => {
+        RepmesTables.connectionRepmes(credentials, results)
+          .then((results) => {
+            results.getConnection().then((oracleDbConnection) => {
+              oracleDbConnection
+                .execute(sql, [batch])
+                .then((results) => {
+                  //results.rows.push(responseToSend);
+                  res.status(200).json(results.rows);
+                })
+                .catch((error) => {
+                  res.status(422).json({
+                    MENSAJE: error.message,
+                    ERRORES: error,
+                  });
+                });
             });
-        });
-      })
-      .catch((error) => {
-        res.status(422).json({
-          MENSAJE: error.message,
-          ERRORES: error.array(),
-        });
-      })
-  );
+          })
+          .catch((error) => {
+            res.status(422).json({
+              MENSAJE: error.message,
+              ERRORES: error.array(),
+            });
+          });
+      });
+    });
+  } catch (error) {
+    res.status(400).json({
+      MENSAJE: error.message,
+      ERRORES: error.array(),
+    });
+  }
 };
 
 ///Información de las mediciones de los lotes para diferentes pruebas (como la WetScan por ejemplo)
@@ -648,24 +750,42 @@ exports.getBatchTestResults = (req, res, next) => {
   sql += ")";
 
   //Ejecutando consulta en la base de datos
-  RepmesTables.credentialResults("REPSALPROD_RM").then((results) =>
-    RepmesTables.connectionRepmes(results, "REPSALPROD").then((results) => {
-      results.getConnection().then((oracleDbConnection) => {
-        oracleDbConnection
-          .execute(sql, batch)
+  try {
+    RepmesTables.credentialResults("MESSALPROD").then((results) => {
+      credentials = results;
+
+      RepmesTables.connectionString("MESSALPROD").then((results) => {
+        RepmesTables.connectionRepmes(credentials, results)
           .then((results) => {
-            results.rows.push(responseToSend);
-            res.status(200).json(results.rows);
+            results.getConnection().then((oracleDbConnection) => {
+              oracleDbConnection
+                .execute(sql, batch)
+                .then((results) => {
+                  results.rows.push(responseToSend);
+                  res.status(200).json(results.rows);
+                })
+                .catch((error) => {
+                  res.status(422).json({
+                    MENSAJE: error.message,
+                    ERRORES: error,
+                  });
+                });
+            });
           })
           .catch((error) => {
             res.status(422).json({
               MENSAJE: error.message,
-              ERRORES: error,
+              ERRORES: error.array(),
             });
           });
       });
-    })
-  );
+    });
+  } catch (error) {
+    res.status(400).json({
+      MENSAJE: error.message,
+      ERRORES: error.array(),
+    });
+  }
 };
 
 /*Cuenta por cuántos paso ha sido procesado el lote hasta el momento de la consulta. Esto se ocupa al hacer el trackIn, pero podría resultar útil
@@ -693,30 +813,41 @@ exports.getBatchStepCount = (req, res, next) => {
          WHERE A.WIPID = :v0 AND C.PROCESSINGSTATUS = 'WaitingForDispatch' AND a.LASTSTEPID IS NOT NULL)`;
 
   //Ejecutando consulta en la base de datos
-  RepmesTables.credentialResults("MESSALPROD").then((results) =>
-    RepmesTables.connectionRepmes(results, "MESSALPROD")
-      .then((results) => {
-        results.getConnection().then((oracleDbConnection) => {
-          oracleDbConnection
-            .execute(sql, [batch])
-            .then((results) => {
-              res.status(200).json(results.rows);
-            })
-            .catch((error) => {
-              res.status(422).json({
-                MENSAJE: error.message,
-                ERRORES: error,
-              });
+  try {
+    RepmesTables.credentialResults("MESSALPROD").then((results) => {
+      credentials = results;
+
+      RepmesTables.connectionString("MESSALPROD").then((results) => {
+        RepmesTables.connectionRepmes(credentials, results)
+          .then((results) => {
+            results.getConnection().then((oracleDbConnection) => {
+              oracleDbConnection
+                .execute(sql, [batch])
+                .then((results) => {
+                  res.status(200).json(results.rows);
+                })
+                .catch((error) => {
+                  res.status(422).json({
+                    MENSAJE: error.message,
+                    ERRORES: error,
+                  });
+                });
             });
-        });
-      })
-      .catch((error) => {
-        res.status(422).json({
-          MENSAJE: error.message,
-          ERRORES: error.array(),
-        });
-      })
-  );
+          })
+          .catch((error) => {
+            res.status(422).json({
+              MENSAJE: error.message,
+              ERRORES: error.array(),
+            });
+          });
+      });
+    });
+  } catch (error) {
+    res.status(400).json({
+      MENSAJE: error.message,
+      ERRORES: error.array(),
+    });
+  }
 };
 
 /*Retorna el paso actual del lote y la sequence de las reglas a ejecutar. Por ejemplo, 0 o 1
@@ -742,30 +873,41 @@ exports.getBatchStepCount = (req, res, next) => {
          WHERE A.PROCESSINGSTATUS = 'Active' AND A.APPID = :v0`;
 
   //Ejecutando consulta en la base de datos
-  RepmesTables.credentialResults("MESSALPROD").then((results) =>
-    RepmesTables.connectionRepmes(results, "MESSALPROD")
-      .then((results) => {
-        results.getConnection().then((oracleDbConnection) => {
-          oracleDbConnection
-            .execute(sql, [batch])
-            .then((results) => {
-              res.status(200).json(results.rows);
-            })
-            .catch((error) => {
-              res.status(422).json({
-                MENSAJE: error.message,
-                ERRORES: error,
-              });
+  try {
+    RepmesTables.credentialResults("MESSALPROD").then((results) => {
+      credentials = results;
+
+      RepmesTables.connectionString("MESSALPROD").then((results) => {
+        RepmesTables.connectionRepmes(credentials, results)
+          .then((results) => {
+            results.getConnection().then((oracleDbConnection) => {
+              oracleDbConnection
+                .execute(sql, [batch])
+                .then((results) => {
+                  res.status(200).json(results.rows);
+                })
+                .catch((error) => {
+                  res.status(422).json({
+                    MENSAJE: error.message,
+                    ERRORES: error,
+                  });
+                });
             });
-        });
-      })
-      .catch((error) => {
-        res.status(422).json({
-          MENSAJE: error.message,
-          ERRORES: error.array(),
-        });
-      })
-  );
+          })
+          .catch((error) => {
+            res.status(422).json({
+              MENSAJE: error.message,
+              ERRORES: error.array(),
+            });
+          });
+      });
+    });
+  } catch (error) {
+    res.status(400).json({
+      MENSAJE: error.message,
+      ERRORES: error.array(),
+    });
+  }
 };
 
 /*Información de receta según el paso actual del lote
@@ -795,28 +937,39 @@ exports.getBatchStepCount = (req, res, next) => {
          WHERE E.STATE = 'Active' AND A.APPID = :v0`;
 
   //Ejecutando consulta en la base de datos
-  RepmesTables.credentialResults("MESSALPROD").then((results) =>
-    RepmesTables.connectionRepmes(results, "MESSALPROD")
-      .then((results) => {
-        results.getConnection().then((oracleDbConnection) => {
-          oracleDbConnection
-            .execute(sql, [batch])
-            .then((results) => {
-              res.status(200).json(results.rows);
-            })
-            .catch((error) => {
-              res.status(422).json({
-                MENSAJE: error.message,
-                ERRORES: error,
-              });
+  try {
+    RepmesTables.credentialResults("MESSALPROD").then((results) => {
+      credentials = results;
+
+      RepmesTables.connectionString("MESSALPROD").then((results) => {
+        RepmesTables.connectionRepmes(credentials, results)
+          .then((results) => {
+            results.getConnection().then((oracleDbConnection) => {
+              oracleDbConnection
+                .execute(sql, [batch])
+                .then((results) => {
+                  res.status(200).json(results.rows);
+                })
+                .catch((error) => {
+                  res.status(422).json({
+                    MENSAJE: error.message,
+                    ERRORES: error,
+                  });
+                });
             });
-        });
-      })
-      .catch((error) => {
-        res.status(422).json({
-          MENSAJE: error.message,
-          ERRORES: error.array(),
-        });
-      })
-  );
+          })
+          .catch((error) => {
+            res.status(422).json({
+              MENSAJE: error.message,
+              ERRORES: error.array(),
+            });
+          });
+      });
+    });
+  } catch (error) {
+    res.status(400).json({
+      MENSAJE: error.message,
+      ERRORES: error.array(),
+    });
+  }
 };

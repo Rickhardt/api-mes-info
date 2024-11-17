@@ -6,6 +6,8 @@ const RepmesTables = require("../util/database");
 let equipment;
 let sql = "";
 
+let credentials;
+
 //Atributos de un equipo. Solo se retorna información si existe una versión activa.
 exports.getEquipmentAttributes = (req, res, next) => {
   const errors = validationResult(req);
@@ -60,30 +62,40 @@ exports.getEquipmentAttributes = (req, res, next) => {
   sql += ")";
 
   //Ejecutando consulta en la base de datos
-  RepmesTables.credentialResults("MESSALPROD").then((results) =>
-    RepmesTables.connectionRepmes(results, "MESSALPROD")
-      .then((results) => {
-        results.getConnection().then((oracleDbConnection) => {
-          oracleDbConnection
-            .execute(sql, equipment)
-            .then((results) => {
-              results.rows.push(responseToSend);
-              res.status(200).json(results.rows);
-            })
-            .catch((error) => {
-              res.status(422).json({
-                MENSAJE: error.message,
-                ERRORES: error,
-              });
+  try {
+    RepmesTables.credentialResults("MESSALPROD").then((results) => {
+      credentials = results;
+
+      RepmesTables.connectionString("MESSALPROD").then((results) => {
+        RepmesTables.connectionRepmes(credentials, results)
+          .then((results) => {
+            results.getConnection().then((oracleDbConnection) => {
+              oracleDbConnection
+                .execute(sql, equipment)
+                .then((results) => {
+                  results.rows.push(responseToSend);
+                  res.status(200).json(results.rows);
+                })
+                .catch((error) => {
+                  res.status(422).json({
+                    MENSAJE: error.message,
+                    ERRORES: error,
+                  });
+                });
             });
-        });
-      })
-      .catch((error) => {
-        res.status(422).json({
-          MENSAJE:
-            "Existió un error al ejecutar la consulta. Verifique el mensaje adicional en esta respuesta para más detalles",
-          ERRORES: error.array(),
-        });
-      })
-  );
+          })
+          .catch((error) => {
+            res.status(422).json({
+              MENSAJE: error.message,
+              ERRORES: error.array(),
+            });
+          });
+      });
+    });
+  } catch (error) {
+    res.status(400).json({
+      MENSAJE: error.message,
+      ERRORES: error.array(),
+    });
+  }
 };
