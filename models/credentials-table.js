@@ -1,8 +1,9 @@
 //third-party packages
 const sequelizeRef = require("sequelize");
 const sequelize = require("../util/mysql-database");
+const credentialsDB = sequelize.sequelize;
 
-const Credentials = sequelize.define(
+const Credentials = credentialsDB.define(
   "credenciales",
   {
     ID: {
@@ -26,7 +27,7 @@ const Credentials = sequelize.define(
   },
   {
     // options
-    sequelize,
+    credentialsDB,
     modelName: "Credentials",
     tableName: "credenciales",
     createdAt: "date_created",

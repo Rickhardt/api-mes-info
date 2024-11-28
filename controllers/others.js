@@ -1,7 +1,8 @@
 //third-party packages
 const { validationResult } = require("express-validator");
 const oracledb = require("oracledb");
-const { autoCommit } = require("oracledb");
+const soapRequest = require('easy-soap-request');
+const { XMLParser, XMLBuilder, XMLValidator} = require("fast-xml-parser");
 
 //Custom References
 const RepmesTables = require("../util/database");
@@ -13,8 +14,6 @@ let buffer;
 let user;
 let occupied;
 let capacity;
-let test;
-let contador;
 let sql;
 
 let yearActual;
@@ -645,6 +644,48 @@ exports.getLocationInformation = (req, res, next) => {
   }
 };
 
+/**
+ * Nombre completo de usurio logueado a pagina https://fwrulesapi.avxels.com/eng-activities/main-page/ (La version que escrita en React)
+ * La forma que este metodo va a esperar la respuesta es /fwusernamebyid?userid=user. Por ejemplo, /fwusernamebyid?userid=LetoA
+ * @param {*} req 
+ * @param {*} res 
+ * @param {*} next 
+ * @returns Un string con el nombre completo
+ */
+///Extraído de MySQL
+exports.getFWUserNameByUserId = (req, res, next) => {
+  const errors = validationResult(req);
+
+  if (!errors.isEmpty()) {
+    return res.json({
+      ERRORES: errors.array(),
+    });
+  }
+
+  const userid = req.query.userid;
+  let responseToSend = {
+    MENSAJE:
+      "Hubo un problema con el ID del usuario enviado.",
+  };
+
+  //Ejecutando consulta en la base de datos
+  try {
+    RepmesTables.fwUserName(userid).then((results) => {
+      res.status(200).json(results[0].dataValues);
+    }).catch((error) => {
+        res.status(400).json({
+          MENSAJE: responseToSend,
+          ERRORES: error.message,
+        });
+      });
+  } catch (error) {
+    res.status(400).json({
+      MENSAJE: responseToSend,
+      ERRORES: error.message,
+    });
+  }
+};
+
 /****************************** POST methods **********************************/
 
 ///Inserta localizadores nuevos
@@ -828,6 +869,63 @@ exports.postNewLocators = (req, res, next) => {
     res.status(400).json({
       MENSAJE: error.message,
       ERRORES: error.array(),
+    });
+  }
+};
+
+///Envía una petición al servidor de EntireX para conocer si está activo o no.
+///Hacer ping a la IP de ese servidor no es suficiente para saber si el servicio está funcionando.
+exports.getEntireXStatus = (req, res, next) => {
+  const errors = validationResult(req);
+
+  if (!errors.isEmpty()) {
+    return res.json({
+      ERRORES: errors.array(),
+    });
+  }
+
+  try {
+    const parser = new XMLParser();
+
+    const url = process.env.SOAPAPIURL;
+    const sampleHeaders = {
+      'user-agent': 'sampleTest',
+      'Content-Type': 'text/xml;charset=UTF-8',
+      'soapAction': 'urn:isServiceActive',
+    };
+
+    const xml = `<soapenv:Envelope xmlns:soapenv="http://schemas.xmlsoap.org/soap/envelope/" xmlns:adm="http://administration.wsstack.softwareag.com">
+                   <soapenv:Header/>
+                   <soapenv:Body>
+                       <adm:isServiceActive>
+                         <!--Optional:-->
+                         <adm:serviceName>MES CMAP</adm:serviceName>
+                       </adm:isServiceActive>
+                   </soapenv:Body>
+                 </soapenv:Envelope>`;
+    
+    // usage of module
+    (async () => {
+      const { response } = await soapRequest({ url: url, headers: sampleHeaders, xml: xml, timeout: 1000 });
+      const { headers, body, statusCode } = response;
+      let jobj = parser.parse(body);
+
+      if(jobj['soapenv:Envelope']['soapenv:Body']['ns:isServiceActiveResponse']['ns:return'] === true && statusCode === 200){
+        res.status(200).json({
+         "El servidor respondió": "OK" 
+        });
+      } else {
+        res.status(503).json({
+          "MENSAJE": `El servidor respondió con estado ${statusCode}`,
+          "ERRORES": "El servidor no está activo. Espere problemas con algunos servicios"
+        });
+      }
+    })();
+
+  } catch (error) {
+    res.status(400).json({
+      MENSAJE: responseToSend,
+      ERRORES: error.message,
     });
   }
 };

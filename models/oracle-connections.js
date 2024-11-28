@@ -1,8 +1,9 @@
 //third-party packages
 const sequelizeRef = require("sequelize");
-const newMySQLDatabase = require("../util/mysql-database");
+const sequelize = require("../util/mysql-database");
+const connectionStringsDB = sequelize.sequelize;
 
-const OracleDBConnections = newMySQLDatabase.define(
+const OracleDBConnections = connectionStringsDB.define(
   "cadenas_conexion",
   {
     ID: {
@@ -22,7 +23,7 @@ const OracleDBConnections = newMySQLDatabase.define(
   },
   {
     // options
-    newMySQLDatabase,
+    connectionStringsDB,
     modelName: "OracleDBConnections",
     tableName: "cadenas_conexion",
     createdAt: "date_created",

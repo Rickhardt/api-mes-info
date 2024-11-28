@@ -15,6 +15,8 @@ const updateLocatorKeys = ["LOCATOR", "BUFFER", "BATCH", "OCCUPIED", "CAPACITY"]
 const userKeys = ["USER"];
 
 router.get("/", apiInfoController.getIndex);
+router.get("/FwRulesApi/:lang", apiInfoController.getFwApiIndex);
+router.get("/FwRulesApi/es/:topic", apiInfoController.getFwApiIndex);
 router.get("/api-info-lotes", apiInfoController.getLotMethodExplanation);
 router.get("/api-info-misc", apiInfoController.getMiscMethodExplanation);
 router.get("/rejectcode/:stepName", othersController.getRejectCodes);
@@ -25,6 +27,9 @@ router.get(
 router.get("/batchrecipe/:batch", othersController.getBatchRecipe);
 router.get("/operator/:badge", othersController.getOperatorName);
 router.get("/locationInformation", othersController.getLocationInformation);
+router.get("/fwusernamebyid", othersController.getFWUserNameByUserId);
+
+router.get("/checkentirexstatus", othersController.getEntireXStatus);
 
 /************************************************************/
 

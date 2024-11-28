@@ -132,3 +132,8 @@ We changed the response of some of the methods:
 
 # Changes done on 16/11/2024 BIS
 - Modified package.json file: production and development env files were switch up, so for production it was using the development variable, and for development it was using production's.
+
+
+# Changes done on 28/11/2024
+- Began to add the documentation for the Factory Works API. This is a WIP right now, but some pages can be access, but with dummy information.
+- Added a new method call getEntireXStatus; this method checks if the EntireX service is running or not by sending a request to its API. If the response from the EntireX API is a "true", then we respond with a "OK". For any other response we send the status code 503 (Service not available) and a message telling the user what is the status of the service.

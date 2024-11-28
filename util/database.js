@@ -4,9 +4,14 @@ const oracledb = require("oracledb");
 oracledb.outFormat = oracledb.OUT_FORMAT_OBJECT;
 
 //Custom references
-const Credentials = require("../models/credentials-table");
+const Credentials = require("../models/credentials-table.js");
 const OracleDBConnections = require("../models/oracle-connections.js");
+const ActivityPortalValidUsers = require("../models/activityportal-valid-users.js");
+const asas = ActivityPortalValidUsers.ActivityPortalValidUsers;
 
+/************************ Consultas bases MySQL ************************/
+
+//Retorna las credenciales para la base seleccionada
 exports.credentialResults = (tableToQuery) => {
   return new Promise((resolve, reject) => {
     Credentials.findAll({
@@ -20,6 +25,7 @@ exports.credentialResults = (tableToQuery) => {
   });
 };
 
+//Retorna la cadena de conexion para la base seleccionada
 exports.connectionString = (tableToQuery) => {
   return new Promise((resolve, reject) => {
     OracleDBConnections.findAll({
@@ -33,6 +39,22 @@ exports.connectionString = (tableToQuery) => {
   });
 };
 
+//Retorna el nombre y apellido segun el usuario de Factory Works.
+exports.fwUserName = (userID) => {
+  return new Promise((resolve, reject) => {
+    asas.findAll({
+      attributes: ["USERNAME"],
+      where: {
+        USERID: userID,
+      },
+    })
+      .then((userFullName) => resolve(userFullName))
+      .catch((err) => reject(err));
+  });
+};
+/***********************************************************************/
+
+//Retorna un objeto de conexion para ejecutar consultas a Oracle (aunque el nombre diga "repmes" puede ser a cualquier base, el nombre es algo "legacy" en este punto XD)
 exports.connectionRepmes = (credentials, connectionString) => {
   return new Promise((resolve, reject) => {
     oracledb
