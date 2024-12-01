@@ -71,7 +71,9 @@ Information from batches can be return from either from MES or REPMES databases.
 - rejectcode (for MES only):
     - returns the rejects code for a specific step, their description and units. This method only accepts 1 value at a time and only accepts GET requests. The value search is encoded in the url, like so https://10.0.51.253:2000/rejectcode/S_ASO_Weld
 
-
+<span style="font-weight:700;font-size:9px">
+    (Dates follow the convention DD/MM/YYYY)
+</span>
 
 # Changes done on 12/06/2022
 - Added a "landing page" that serves as instructive for developers about how the API works and what can it do.
@@ -137,3 +139,8 @@ We changed the response of some of the methods:
 # Changes done on 28/11/2024
 - Began to add the documentation for the Factory Works API. This is a WIP right now, but some pages can be access, but with dummy information.
 - Added a new method call getEntireXStatus; this method checks if the EntireX service is running or not by sending a request to its API. If the response from the EntireX API is a "true", then we respond with a "OK". For any other response we send the status code 503 (Service not available) and a message telling the user what is the status of the service.
+
+
+# Changes done on 01/12/2024
+- Added env variables for the certificate and certificate key file. This is for security reasons.
+- Added a new env varible that tell the server if it's running in dev or prod mode; this is to know if it should use those files or not.

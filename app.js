@@ -16,8 +16,10 @@ const mesRoutes = require("./routes/mesprod");
 const otherRoutes = require("./routes/others");
 const errorController = require("./controllers/404");
 
-// const privateKey = fs.readFileSync(__dirname + "/avxslv.com.key", "utf8");
-// const certificate = fs.readFileSync(__dirname + "/avxslv.com.crt", "utf8");
+if(process.env.NODE_ENV === "Production") {
+  const privateKey = fs.readFileSync(__dirname + process.env.APICERTIFICATEKEY, "utf8");
+  const certificate = fs.readFileSync(__dirname + process.env.APICERTIFICATE, "utf8");
+}
 
 const app = express();
 const accessLogStream = fs.createWriteStream(
@@ -73,5 +75,8 @@ app.use(otherRoutes);
 app.use(otherRoutes);
 app.use(errorController.get404);
 
-// https.createServer({ key: privateKey, cert: certificate }, app).listen(2000);
-app.listen(2000);
+if(process.env.NODE_ENV === "Production") {
+  https.createServer({ key: privateKey, cert: certificate }, app).listen(2000);
+} else {
+  app.listen(2000);
+}
