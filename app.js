@@ -1,5 +1,6 @@
 //Native Nodejs modules
 const path = require("path");
+const https = require("https");
 const cors = require("cors");
 
 //third-party packages
@@ -16,9 +17,12 @@ const mesRoutes = require("./routes/mesprod");
 const otherRoutes = require("./routes/others");
 const errorController = require("./controllers/404");
 
+let privateKey = null;
+let certificate = null;
+
 if(process.env.NODE_ENV === "Production") {
-  const privateKey = fs.readFileSync(__dirname + process.env.APICERTIFICATEKEY, "utf8");
-  const certificate = fs.readFileSync(__dirname + process.env.APICERTIFICATE, "utf8");
+  privateKey = fs.readFileSync(__dirname + process.env.APICERTIFICATEKEY, "utf8");
+  certificate = fs.readFileSync(__dirname + process.env.APICERTIFICATE, "utf8");
 }
 
 const app = express();

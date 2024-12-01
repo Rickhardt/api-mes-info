@@ -144,3 +144,7 @@ We changed the response of some of the methods:
 # Changes done on 01/12/2024
 - Added env variables for the certificate and certificate key file. This is for security reasons.
 - Added a new env varible that tell the server if it's running in dev or prod mode; this is to know if it should use those files or not.
+
+
+# Changes done on 01/12/2024 BIS
+- Adjusments to varibales in the app.js file, when running the server on a production environment some variables were not written/read correctly.
