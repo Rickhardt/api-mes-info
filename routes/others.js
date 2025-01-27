@@ -30,6 +30,23 @@ router.get("/locationInformation", othersController.getLocationInformation);
 router.get("/fwusernamebyid", othersController.getFWUserNameByUserId);
 
 router.get("/checkentirexstatus", othersController.getEntireXStatus);
+router.get(
+  "/getsoinfoentirex/:shopOrderNbr?",
+  [
+    body()
+      .custom((body, { req }) => {
+        if ( req.params.shopOrderNbr !== undefined && (req.params.shopOrderNbr.length !== 10) && (req.params.shopOrderNbr.substring(10, 9) !== "X") ) {
+          return false;
+        } else {
+          return true;
+        }
+      })
+      .withMessage(
+        "El valor enviado en la peticion no parecer un lote valido"
+      ),
+  ],
+  othersController.getShopOrderInfoFromEntireX
+);
 
 /************************************************************/
 

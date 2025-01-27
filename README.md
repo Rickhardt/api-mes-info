@@ -147,4 +147,8 @@ We changed the response of some of the methods:
 
 
 # Changes done on 01/12/2024 BIS
-- Adjusments to varibales in the app.js file, when running the server on a production environment some variables were not written/read correctly.
+- Adjusments to variables in the app.js file, when running the server on a production environment some variables were not written/read correctly.
+
+
+# Changes done on 01/27/2025
+- Added a method (On the _others_ route) called `/getsoinfoentirex/:shopOrderNbr?` that returns some information about a Shop Order, that, as a bonus, can help us check whether or not EntireX is up.

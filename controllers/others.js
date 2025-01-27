@@ -930,6 +930,512 @@ exports.getEntireXStatus = (req, res, next) => {
   }
 };
 
+///Peticion al metodo PSM999N1 el cual brinda informacion de una Shop Order
+///De acuerdo a William Strange, con esto tambien se puede saber si Entire-X esta funcionando o no
+exports.getShopOrderInfoFromEntireX = (req, res, next) => {
+  let shopOrderNbr = "";
+  const errors = validationResult(req);
+
+  if (!errors.isEmpty()) {
+    return res.json({
+      ERRORES: errors.array(),
+    });
+  }
+
+  shopOrderNbr = req.params.shopOrderNbr;
+
+  try {
+    const parser = new XMLParser();
+    const url = process.env.SOAPAPISOINFOURL;
+    const sampleHeaders = {
+      'user-agent': 'sampleTest',
+      'Content-Type': 'text/xml;charset=UTF-8',
+      'soapAction': 'urn:isServiceActive',
+    };
+
+    let xml = `<soapenv:Envelope xmlns:soapenv="http://schemas.xmlsoap.org/soap/envelope/" xmlns:urn="urn:com-softwareag-entirex-rpc:SYSTEM-PSM999N1">
+                   <soapenv:Header/>
+                   <soapenv:Body>
+                       <urn:PSM999N1>
+                         <pPSM999N1>
+                             <!--Optional:-->
+                             <ShopOrderNbr>:v0</ShopOrderNbr>
+                         </pPSM999N1>
+                       </urn:PSM999N1>
+                   </soapenv:Body>
+                 </soapenv:Envelope>`;
+
+    //Si en la peticion no se envia una Shop Order, se busca una al "azar" en el MP08 (asumiendo que tiene conexion)
+    if( shopOrderNbr === "" || shopOrderNbr === null || shopOrderNbr === undefined){
+      //Primero, se busca las credenciales de usuario para el MP08
+      RepmesTables.credentialResults("MP08").then((results) => {
+        credentials = results;
+        //Luego, se busca la cadena de conexion para el MP08
+        RepmesTables.connectionString("MP08").then((results) => {
+          RepmesTables.connectionRepmes(credentials, results)
+            .then((results) => {
+              //Por ultimo, se ejecuta la consulta al MP08
+              results.getConnection().then((oracleDbConnection) => {
+                sql = `SELECT SHOP_ORDER_NBR, ROWNUM
+                       FROM DSSLOAD.SM_ORDER_ID_PROD_DEF_UV02
+                       WHERE MFG_PLANT = '08' AND ORDER_STATUS = '40' AND ROWNUM < 2`
+
+                oracleDbConnection
+                  .execute(sql)
+                  .then((results) => {
+                    shopOrderNbr = results.rows[0]["SHOP_ORDER_NBR"];
+
+                    xml = xml.replace(":v0", shopOrderNbr);
+
+                    soapRequest({ url: url, headers: sampleHeaders, xml: xml, timeout: 1000 }).then((response) => {
+                      const { headers, body, statusCode } = response.response;
+                      let jobj = parser.parse(body);
+
+                      if (
+                        ((jobj["SOAP-ENV:Envelope"]["SOAP-ENV:Body"]["m:PSM999N1Response"][
+                          "pPSM999N1"
+                        ].ShopOrderNbr === null &&
+                          jobj["SOAP-ENV:Envelope"]["SOAP-ENV:Body"]["m:PSM999N1Response"][
+                            "pPSM999N1"
+                          ].ShopOrderExists === null &&
+                          jobj["SOAP-ENV:Envelope"]["SOAP-ENV:Body"]["m:PSM999N1Response"][
+                            "pPSM999N1"
+                          ].WorkCenterNbr === null &&
+                          jobj["SOAP-ENV:Envelope"]["SOAP-ENV:Body"]["m:PSM999N1Response"][
+                            "pPSM999N1"
+                          ].AvxSpecNbr === null) ||
+                          (jobj["SOAP-ENV:Envelope"]["SOAP-ENV:Body"]["m:PSM999N1Response"][
+                            "pPSM999N1"
+                          ].ShopOrderNbr === shopOrderNbr &&
+                            jobj["SOAP-ENV:Envelope"]["SOAP-ENV:Body"]["m:PSM999N1Response"][
+                              "pPSM999N1"
+                            ].ShopOrderExists === "N" &&
+                            jobj["SOAP-ENV:Envelope"]["SOAP-ENV:Body"]["m:PSM999N1Response"][
+                              "pPSM999N1"
+                            ].WorkCenterNbr === null &&
+                            jobj["SOAP-ENV:Envelope"]["SOAP-ENV:Body"]["m:PSM999N1Response"][
+                              "pPSM999N1"
+                            ].AvxSpecNbr === null)) &&
+                        statusCode === 200
+                      ) {
+                        res.status(503).json({
+                          "El servidor respondió": "EntireX currently down.",
+                        });
+                      } else if (
+                        ((jobj["SOAP-ENV:Envelope"]["SOAP-ENV:Body"]["m:PSM999N1Response"][
+                          "pPSM999N1"
+                        ].ShopOrderNbr !== null &&
+                          jobj["SOAP-ENV:Envelope"]["SOAP-ENV:Body"]["m:PSM999N1Response"][
+                            "pPSM999N1"
+                          ].ShopOrderExists !== null &&
+                          jobj["SOAP-ENV:Envelope"]["SOAP-ENV:Body"]["m:PSM999N1Response"][
+                            "pPSM999N1"
+                          ].WorkCenterNbr !== null &&
+                          jobj["SOAP-ENV:Envelope"]["SOAP-ENV:Body"]["m:PSM999N1Response"][
+                            "pPSM999N1"
+                          ].AvxSpecNbr !== null) ||
+                          (jobj["SOAP-ENV:Envelope"]["SOAP-ENV:Body"]["m:PSM999N1Response"][
+                            "pPSM999N1"
+                          ].ShopOrderNbr !== shopOrderNbr &&
+                            jobj["SOAP-ENV:Envelope"]["SOAP-ENV:Body"]["m:PSM999N1Response"][
+                              "pPSM999N1"
+                            ].ShopOrderExists !== "N" &&
+                            jobj["SOAP-ENV:Envelope"]["SOAP-ENV:Body"]["m:PSM999N1Response"][
+                              "pPSM999N1"
+                            ].WorkCenterNbr !== null &&
+                            jobj["SOAP-ENV:Envelope"]["SOAP-ENV:Body"]["m:PSM999N1Response"][
+                              "pPSM999N1"
+                            ].AvxSpecNbr !== null)) &&
+                        statusCode === 200
+                      ) {
+                        res.status(200).json({
+                          ShopOrderNbr:
+                            jobj["SOAP-ENV:Envelope"]["SOAP-ENV:Body"]["m:PSM999N1Response"][
+                              "pPSM999N1"
+                            ].ShopOrderNbr,
+                          ShopOrderExists:
+                            jobj["SOAP-ENV:Envelope"]["SOAP-ENV:Body"]["m:PSM999N1Response"][
+                              "pPSM999N1"
+                            ].ShopOrderExists,
+                          WorkCenterNbr:
+                            jobj["SOAP-ENV:Envelope"]["SOAP-ENV:Body"]["m:PSM999N1Response"][
+                              "pPSM999N1"
+                            ].WorkCenterNbr,
+                          AvxSpecNbr:
+                            jobj["SOAP-ENV:Envelope"]["SOAP-ENV:Body"]["m:PSM999N1Response"][
+                              "pPSM999N1"
+                            ].AvxSpecNbr,
+                          CatalogPartNbr:
+                            jobj["SOAP-ENV:Envelope"]["SOAP-ENV:Body"]["m:PSM999N1Response"][
+                              "pPSM999N1"
+                            ].CatalogPartNbr,
+                          ProductLine:
+                            jobj["SOAP-ENV:Envelope"]["SOAP-ENV:Body"]["m:PSM999N1Response"][
+                              "pPSM999N1"
+                            ].ProductLine,
+                          CurrentOperationDte:
+                            jobj["SOAP-ENV:Envelope"]["SOAP-ENV:Body"]["m:PSM999N1Response"][
+                              "pPSM999N1"
+                            ].CurrentOperationDte,
+                          CurrentOperationTme:
+                            jobj["SOAP-ENV:Envelope"]["SOAP-ENV:Body"]["m:PSM999N1Response"][
+                              "pPSM999N1"
+                            ].CurrentOperationTme,
+                          CurrentQty:
+                            jobj["SOAP-ENV:Envelope"]["SOAP-ENV:Body"]["m:PSM999N1Response"][
+                              "pPSM999N1"
+                            ].CurrentQty,
+                          OrderStatus:
+                            jobj["SOAP-ENV:Envelope"]["SOAP-ENV:Body"]["m:PSM999N1Response"][
+                              "pPSM999N1"
+                            ].OrderStatus,
+                          MfgPlant:
+                            jobj["SOAP-ENV:Envelope"]["SOAP-ENV:Body"]["m:PSM999N1Response"][
+                              "pPSM999N1"
+                            ].MfgPlant,
+                          Body: jobj["SOAP-ENV:Envelope"]["SOAP-ENV:Body"][
+                            "m:PSM999N1Response"
+                          ]["pPSM999N1"].Body,
+                          Style:
+                            jobj["SOAP-ENV:Envelope"]["SOAP-ENV:Body"]["m:PSM999N1Response"][
+                              "pPSM999N1"
+                            ].Style,
+                          CapValue:
+                            jobj["SOAP-ENV:Envelope"]["SOAP-ENV:Body"]["m:PSM999N1Response"][
+                              "pPSM999N1"
+                            ].CapValue,
+                          CapUOM:
+                            jobj["SOAP-ENV:Envelope"]["SOAP-ENV:Body"]["m:PSM999N1Response"][
+                              "pPSM999N1"
+                            ].CapUOM,
+                        });
+                      } else {
+                        res.status(503).json({
+                          MENSAJE: `El servidor respondió con estado ${statusCode}`,
+                          ERRORES:
+                            "El servidor no está activo. Espere problemas con algunos servicios",
+                        });
+                      }
+
+                    });
+                  })
+                  .catch((error) => {
+                    res.status(422).json({
+                      ERRCODE: error.code === undefined ? "GENERIC_ERROR" : error.code,
+                      ERRMSG: error.message
+                    });
+                    return;
+                  });
+              });
+            })
+            .catch((error) => {
+              res.status(422).json({
+                ERRCODE: error["parent"].message.code,
+                ERRMSG: error["parent"].message
+              });
+              return;
+            });
+        });
+      }).catch((error) => {
+        res.status(422).json({
+          ERRCODE: error["parent"].message.code,
+          ERRMSG: error["parent"].message
+        });
+        return;
+      });
+    } else {
+      (async () => {
+            xml = xml.replace(":v0", shopOrderNbr);
+
+            const { response } = await soapRequest({ url: url, headers: sampleHeaders, xml: xml, timeout: 1000 });
+            const { headers, body, statusCode } = response;
+            let jobj = parser.parse(body);
+
+            if (
+              ((jobj["SOAP-ENV:Envelope"]["SOAP-ENV:Body"]["m:PSM999N1Response"][
+                "pPSM999N1"
+              ].ShopOrderNbr === null &&
+                jobj["SOAP-ENV:Envelope"]["SOAP-ENV:Body"]["m:PSM999N1Response"][
+                  "pPSM999N1"
+                ].ShopOrderExists === null &&
+                jobj["SOAP-ENV:Envelope"]["SOAP-ENV:Body"]["m:PSM999N1Response"][
+                  "pPSM999N1"
+                ].WorkCenterNbr === null &&
+                jobj["SOAP-ENV:Envelope"]["SOAP-ENV:Body"]["m:PSM999N1Response"][
+                  "pPSM999N1"
+                ].AvxSpecNbr === null) ||
+                (jobj["SOAP-ENV:Envelope"]["SOAP-ENV:Body"]["m:PSM999N1Response"][
+                  "pPSM999N1"
+                ].ShopOrderNbr === shopOrderNbr &&
+                  jobj["SOAP-ENV:Envelope"]["SOAP-ENV:Body"]["m:PSM999N1Response"][
+                    "pPSM999N1"
+                  ].ShopOrderExists === "N" &&
+                  jobj["SOAP-ENV:Envelope"]["SOAP-ENV:Body"]["m:PSM999N1Response"][
+                    "pPSM999N1"
+                  ].WorkCenterNbr === null &&
+                  jobj["SOAP-ENV:Envelope"]["SOAP-ENV:Body"]["m:PSM999N1Response"][
+                    "pPSM999N1"
+                  ].AvxSpecNbr === null)) &&
+              statusCode === 200
+            ) {
+              res.status(503).json({
+                "El servidor respondió": "EntireX currently down.",
+              });
+            } else if (
+              ((jobj["SOAP-ENV:Envelope"]["SOAP-ENV:Body"]["m:PSM999N1Response"][
+                "pPSM999N1"
+              ].ShopOrderNbr !== null &&
+                jobj["SOAP-ENV:Envelope"]["SOAP-ENV:Body"]["m:PSM999N1Response"][
+                  "pPSM999N1"
+                ].ShopOrderExists !== null &&
+                jobj["SOAP-ENV:Envelope"]["SOAP-ENV:Body"]["m:PSM999N1Response"][
+                  "pPSM999N1"
+                ].WorkCenterNbr !== null &&
+                jobj["SOAP-ENV:Envelope"]["SOAP-ENV:Body"]["m:PSM999N1Response"][
+                  "pPSM999N1"
+                ].AvxSpecNbr !== null) ||
+                (jobj["SOAP-ENV:Envelope"]["SOAP-ENV:Body"]["m:PSM999N1Response"][
+                  "pPSM999N1"
+                ].ShopOrderNbr !== shopOrderNbr &&
+                  jobj["SOAP-ENV:Envelope"]["SOAP-ENV:Body"]["m:PSM999N1Response"][
+                    "pPSM999N1"
+                  ].ShopOrderExists !== "N" &&
+                  jobj["SOAP-ENV:Envelope"]["SOAP-ENV:Body"]["m:PSM999N1Response"][
+                    "pPSM999N1"
+                  ].WorkCenterNbr !== null &&
+                  jobj["SOAP-ENV:Envelope"]["SOAP-ENV:Body"]["m:PSM999N1Response"][
+                    "pPSM999N1"
+                  ].AvxSpecNbr !== null)) &&
+              statusCode === 200
+            ) {
+              res.status(200).json({
+                ShopOrderNbr:
+                  jobj["SOAP-ENV:Envelope"]["SOAP-ENV:Body"]["m:PSM999N1Response"][
+                    "pPSM999N1"
+                  ].ShopOrderNbr,
+                ShopOrderExists:
+                  jobj["SOAP-ENV:Envelope"]["SOAP-ENV:Body"]["m:PSM999N1Response"][
+                    "pPSM999N1"
+                  ].ShopOrderExists,
+                WorkCenterNbr:
+                  jobj["SOAP-ENV:Envelope"]["SOAP-ENV:Body"]["m:PSM999N1Response"][
+                    "pPSM999N1"
+                  ].WorkCenterNbr,
+                AvxSpecNbr:
+                  jobj["SOAP-ENV:Envelope"]["SOAP-ENV:Body"]["m:PSM999N1Response"][
+                    "pPSM999N1"
+                  ].AvxSpecNbr,
+                CatalogPartNbr:
+                  jobj["SOAP-ENV:Envelope"]["SOAP-ENV:Body"]["m:PSM999N1Response"][
+                    "pPSM999N1"
+                  ].CatalogPartNbr,
+                ProductLine:
+                  jobj["SOAP-ENV:Envelope"]["SOAP-ENV:Body"]["m:PSM999N1Response"][
+                    "pPSM999N1"
+                  ].ProductLine,
+                CurrentOperationDte:
+                  jobj["SOAP-ENV:Envelope"]["SOAP-ENV:Body"]["m:PSM999N1Response"][
+                    "pPSM999N1"
+                  ].CurrentOperationDte,
+                CurrentOperationTme:
+                  jobj["SOAP-ENV:Envelope"]["SOAP-ENV:Body"]["m:PSM999N1Response"][
+                    "pPSM999N1"
+                  ].CurrentOperationTme,
+                CurrentQty:
+                  jobj["SOAP-ENV:Envelope"]["SOAP-ENV:Body"]["m:PSM999N1Response"][
+                    "pPSM999N1"
+                  ].CurrentQty,
+                OrderStatus:
+                  jobj["SOAP-ENV:Envelope"]["SOAP-ENV:Body"]["m:PSM999N1Response"][
+                    "pPSM999N1"
+                  ].OrderStatus,
+                MfgPlant:
+                  jobj["SOAP-ENV:Envelope"]["SOAP-ENV:Body"]["m:PSM999N1Response"][
+                    "pPSM999N1"
+                  ].MfgPlant,
+                Body: jobj["SOAP-ENV:Envelope"]["SOAP-ENV:Body"][
+                  "m:PSM999N1Response"
+                ]["pPSM999N1"].Body,
+                Style:
+                  jobj["SOAP-ENV:Envelope"]["SOAP-ENV:Body"]["m:PSM999N1Response"][
+                    "pPSM999N1"
+                  ].Style,
+                CapValue:
+                  jobj["SOAP-ENV:Envelope"]["SOAP-ENV:Body"]["m:PSM999N1Response"][
+                    "pPSM999N1"
+                  ].CapValue,
+                CapUOM:
+                  jobj["SOAP-ENV:Envelope"]["SOAP-ENV:Body"]["m:PSM999N1Response"][
+                    "pPSM999N1"
+                  ].CapUOM,
+              });
+            } else {
+              res.status(503).json({
+                MENSAJE: `El servidor respondió con estado ${statusCode}`,
+                ERRORES:
+                  "El servidor no está activo. Espere problemas con algunos servicios",
+              });
+            }
+          })().catch((error) => {
+            res.status(503).json({
+              ERRCODE: error.code,
+              ERRMSG: error.message
+            });
+            return;
+          });
+    }
+    
+    if(res.headerSent === true)
+      return;
+
+    // usage of module
+    /*(async () => {
+      const { response } = await soapRequest({ url: url, headers: sampleHeaders, xml: xml, timeout: 1000 });
+      const { headers, body, statusCode } = response;
+      let jobj = parser.parse(body);
+
+      if (
+        ((jobj["SOAP-ENV:Envelope"]["SOAP-ENV:Body"]["m:PSM999N1Response"][
+          "pPSM999N1"
+        ].ShopOrderNbr === null &&
+          jobj["SOAP-ENV:Envelope"]["SOAP-ENV:Body"]["m:PSM999N1Response"][
+            "pPSM999N1"
+          ].ShopOrderExists === null &&
+          jobj["SOAP-ENV:Envelope"]["SOAP-ENV:Body"]["m:PSM999N1Response"][
+            "pPSM999N1"
+          ].WorkCenterNbr === null &&
+          jobj["SOAP-ENV:Envelope"]["SOAP-ENV:Body"]["m:PSM999N1Response"][
+            "pPSM999N1"
+          ].AvxSpecNbr === null) ||
+          (jobj["SOAP-ENV:Envelope"]["SOAP-ENV:Body"]["m:PSM999N1Response"][
+            "pPSM999N1"
+          ].ShopOrderNbr === shopOrderNbr &&
+            jobj["SOAP-ENV:Envelope"]["SOAP-ENV:Body"]["m:PSM999N1Response"][
+              "pPSM999N1"
+            ].ShopOrderExists === "N" &&
+            jobj["SOAP-ENV:Envelope"]["SOAP-ENV:Body"]["m:PSM999N1Response"][
+              "pPSM999N1"
+            ].WorkCenterNbr === null &&
+            jobj["SOAP-ENV:Envelope"]["SOAP-ENV:Body"]["m:PSM999N1Response"][
+              "pPSM999N1"
+            ].AvxSpecNbr === null)) &&
+        statusCode === 200
+      ) {
+        res.status(503).json({
+          "El servidor respondió": "EntireX currently down.",
+        });
+      } else if (
+        ((jobj["SOAP-ENV:Envelope"]["SOAP-ENV:Body"]["m:PSM999N1Response"][
+          "pPSM999N1"
+        ].ShopOrderNbr !== null &&
+          jobj["SOAP-ENV:Envelope"]["SOAP-ENV:Body"]["m:PSM999N1Response"][
+            "pPSM999N1"
+          ].ShopOrderExists !== null &&
+          jobj["SOAP-ENV:Envelope"]["SOAP-ENV:Body"]["m:PSM999N1Response"][
+            "pPSM999N1"
+          ].WorkCenterNbr !== null &&
+          jobj["SOAP-ENV:Envelope"]["SOAP-ENV:Body"]["m:PSM999N1Response"][
+            "pPSM999N1"
+          ].AvxSpecNbr !== null) ||
+          (jobj["SOAP-ENV:Envelope"]["SOAP-ENV:Body"]["m:PSM999N1Response"][
+            "pPSM999N1"
+          ].ShopOrderNbr !== shopOrderNbr &&
+            jobj["SOAP-ENV:Envelope"]["SOAP-ENV:Body"]["m:PSM999N1Response"][
+              "pPSM999N1"
+            ].ShopOrderExists !== "N" &&
+            jobj["SOAP-ENV:Envelope"]["SOAP-ENV:Body"]["m:PSM999N1Response"][
+              "pPSM999N1"
+            ].WorkCenterNbr !== null &&
+            jobj["SOAP-ENV:Envelope"]["SOAP-ENV:Body"]["m:PSM999N1Response"][
+              "pPSM999N1"
+            ].AvxSpecNbr !== null)) &&
+        statusCode === 200
+      ) {
+        res.status(200).json({
+          ShopOrderNbr:
+            jobj["SOAP-ENV:Envelope"]["SOAP-ENV:Body"]["m:PSM999N1Response"][
+              "pPSM999N1"
+            ].ShopOrderNbr,
+          ShopOrderExists:
+            jobj["SOAP-ENV:Envelope"]["SOAP-ENV:Body"]["m:PSM999N1Response"][
+              "pPSM999N1"
+            ].ShopOrderExists,
+          WorkCenterNbr:
+            jobj["SOAP-ENV:Envelope"]["SOAP-ENV:Body"]["m:PSM999N1Response"][
+              "pPSM999N1"
+            ].WorkCenterNbr,
+          AvxSpecNbr:
+            jobj["SOAP-ENV:Envelope"]["SOAP-ENV:Body"]["m:PSM999N1Response"][
+              "pPSM999N1"
+            ].AvxSpecNbr,
+          CatalogPartNbr:
+            jobj["SOAP-ENV:Envelope"]["SOAP-ENV:Body"]["m:PSM999N1Response"][
+              "pPSM999N1"
+            ].CatalogPartNbr,
+          ProductLine:
+            jobj["SOAP-ENV:Envelope"]["SOAP-ENV:Body"]["m:PSM999N1Response"][
+              "pPSM999N1"
+            ].ProductLine,
+          CurrentOperationDte:
+            jobj["SOAP-ENV:Envelope"]["SOAP-ENV:Body"]["m:PSM999N1Response"][
+              "pPSM999N1"
+            ].CurrentOperationDte,
+          CurrentOperationTme:
+            jobj["SOAP-ENV:Envelope"]["SOAP-ENV:Body"]["m:PSM999N1Response"][
+              "pPSM999N1"
+            ].CurrentOperationTme,
+          CurrentQty:
+            jobj["SOAP-ENV:Envelope"]["SOAP-ENV:Body"]["m:PSM999N1Response"][
+              "pPSM999N1"
+            ].CurrentQty,
+          OrderStatus:
+            jobj["SOAP-ENV:Envelope"]["SOAP-ENV:Body"]["m:PSM999N1Response"][
+              "pPSM999N1"
+            ].OrderStatus,
+          MfgPlant:
+            jobj["SOAP-ENV:Envelope"]["SOAP-ENV:Body"]["m:PSM999N1Response"][
+              "pPSM999N1"
+            ].MfgPlant,
+          Body: jobj["SOAP-ENV:Envelope"]["SOAP-ENV:Body"][
+            "m:PSM999N1Response"
+          ]["pPSM999N1"].Body,
+          Style:
+            jobj["SOAP-ENV:Envelope"]["SOAP-ENV:Body"]["m:PSM999N1Response"][
+              "pPSM999N1"
+            ].Style,
+          CapValue:
+            jobj["SOAP-ENV:Envelope"]["SOAP-ENV:Body"]["m:PSM999N1Response"][
+              "pPSM999N1"
+            ].CapValue,
+          CapUOM:
+            jobj["SOAP-ENV:Envelope"]["SOAP-ENV:Body"]["m:PSM999N1Response"][
+              "pPSM999N1"
+            ].CapUOM,
+        });
+      } else {
+        res.status(503).json({
+          MENSAJE: `El servidor respondió con estado ${statusCode}`,
+          ERRORES:
+            "El servidor no está activo. Espere problemas con algunos servicios",
+        });
+      }
+    })().catch((error) => {
+      res.status(503).json({
+        ERRCODE: error.code,
+        ERRMSG: error.message
+      });
+      return;
+    });*/
+
+  } catch (error) {
+    res.status(400).json({
+      ERRCODE: error.code,
+      ERRMSG: error.message
+    });
+    return;
+  }
+};
+
 /************************************* PUT methods ****************************************/
 
 //Actualiza localizadores
