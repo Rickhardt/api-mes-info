@@ -13,12 +13,32 @@ const router = express.Router();
 //Cuenta cuantos elementos del JSON tienen pares llave-valor de más (o menos)
 //Se usa en las comprobaciones personalizadas.
 let contadorMalas = 0;
+let paramSent;
 const productQueriesKeys = ["PRODUCTO"];
 const batchQueriesKeys = ["BATCH"];
 const eqpQueriesKeys = ["EQUIPO"];
 
 router.get(
   "/batchinfo/:batchName",
+  [
+    body()
+      .custom((body, { req }) => {
+        let tantalumLotNameRegEx = /[AJPRWXYZ]\d\d[KNM]\w\w\w\w$|\d{10}$/g;
+        let textMatchesRegEx;
+        paramSent = req.params.batchName;
+
+        textMatchesRegEx = paramSent.match(tantalumLotNameRegEx);
+
+        if (textMatchesRegEx[0] === undefined || textMatchesRegEx[0] === "" || textMatchesRegEx[0] === null) {
+          return false;
+        } else {
+          return true;
+        }
+      })
+      .withMessage(
+        "El lote enviado no parece tener formato valido."
+      ),
+  ],
   batchesController.getBatchActualPositionSingle
 );
 

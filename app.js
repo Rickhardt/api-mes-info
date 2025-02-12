@@ -26,22 +26,14 @@ if(process.env.NODE_ENV === "Production") {
 }
 
 const app = express();
+app.use(cors());
 const accessLogStream = fs.createWriteStream(
   path.join(__dirname, "access.log"),
   { flags: "a" }
 );
 
-var corsOptions = {
-  "origin": "*",
-  "methods": "GET,PUT,POST",
-  "preflightContinue": true,
-  "optionsSuccessStatus": 200
-}
-
 app.set("view engine", "ejs");
 app.set("views", "views");
-
-app.use(cors(corsOptions));
 
 app.use(
   "/css",

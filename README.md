@@ -152,3 +152,8 @@ We changed the response of some of the methods:
 
 # Changes done on 01/27/2025
 - Added a method (On the _others_ route) called `/getsoinfoentirex/:shopOrderNbr?` that returns some information about a Shop Order, that, as a bonus, can help us check whether or not EntireX is up.
+
+
+# Changes done on 02/11/2025
+- Modified the `getBatchActualPositionSingle` method from the mesprod route. IT is going to use to query lots from a web app, and they needed the current processing status of the searched lot, something that previously wasn't return by the method.
+- added the line `app.use(cors())` (Line 29 on the app.js file) to avoid problems when consuming the API from localhost.

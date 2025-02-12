@@ -618,7 +618,7 @@ exports.getBatchActualPositionSingle = (req, res, next) => {
                WHERE C.REVSTATE = 'Active' AND D.KEYDATA = 'Product_CrossRef_ID')
          SELECT A.AppID "AppID", C.ProcessingState "ProcessingState", A.ProductName "ProductName", G.MAGNITUDE AS "OldPartType",
                 A.PlanName "PlanName", A.ComponentQty "ComponentQty", A.VendorLotId "VendorLotId", A.VendorId "VendorId", C.StepName "StepName",
-                C.Handle "Handle", C.Location "Location", F.RuleName "RuleName", C.TimeHereSince "TimeHereSince"
+                C.Handle "Handle", C.Location "Location", F.RuleName "RuleName", C.TimeHereSince "TimeHereSince", A.PROCESSINGSTATUS "Status"
          FROM FW_PROD.FWLOT A
          INNER JOIN FW_PROD.FWLOT_N2M B ON B.FROMID = A.SYSID
          INNER JOIN FW_PROD.FWWIPSTEP C ON C.SYSID = B.TOID
@@ -639,37 +639,81 @@ exports.getBatchActualPositionSingle = (req, res, next) => {
     RepmesTables.credentialResults("MESSALPROD").then((results) => {
       credentials = results;
 
-      RepmesTables.connectionString("MESSALPROD").then((results) => {
-        RepmesTables.connectionRepmes(credentials, results)
-          .then((results) => {
-            results.getConnection().then((oracleDbConnection) => {
-              oracleDbConnection
-                .execute(sql, [batch])
-                .then((results) => {
-                  //results.rows.push(responseToSend);
-                  res.status(200).json(results.rows);
+      RepmesTables.connectionString("MESSALPROD")
+        .then((results) => {
+          RepmesTables.connectionRepmes(credentials, results)
+            .then((results) => {
+              results
+                .getConnection()
+                .then((oracleDbConnection) => {
+                  oracleDbConnection
+                    .execute(sql, [batch])
+                    .then((results) => {
+                      //results.rows.push(responseToSend);
+                      if(results.rows.length === 0){
+                        res.status(200).json({"RESPONSE": "El lote posiblemente tenga estado Finished o GSOP."});
+                      } else {
+                        res.status(200).json(results.rows);
+                      }
+                    })
+                    .catch((error) => {
+                      res.status(422).json({
+                        ERRCODE:
+                          error.code === undefined
+                            ? "GENERIC_ERROR"
+                            : error.code,
+                        ERRMSG: error.message,
+                      });
+                      // res.status(422).json({
+                      //   MENSAJE: error.message,
+                      //   ERRORES: error,
+                      // });
+                    });
                 })
                 .catch((error) => {
                   res.status(422).json({
-                    MENSAJE: error.message,
-                    ERRORES: error,
+                    ERRCODE:
+                      error.code === undefined ? "GENERIC_ERROR" : error.code,
+                    ERRMSG: error.message,
                   });
+                  // res.status(422).json({
+                  //   MENSAJE: error.message,
+                  //   ERRORES: error.array(),
+                  // });
                 });
+            })
+            .catch((error) => {
+              res.status(422).json({
+                ERRCODE:
+                  error.code === undefined ? "GENERIC_ERROR" : error.code,
+                ERRMSG: error.message,
+              });
+              // res.status(422).json({
+              //   MENSAJE: error.message,
+              //   ERRORES: error.array(),
+              // });
             });
-          })
-          .catch((error) => {
-            res.status(422).json({
-              MENSAJE: error.message,
-              ERRORES: error.array(),
-            });
+        })
+        .catch((error) => {
+          res.status(422).json({
+            ERRCODE: error.code === undefined ? "GENERIC_ERROR" : error.code,
+            ERRMSG: error.message,
           });
-      });
+          // res.status(422).json({
+          //   MENSAJE: error.message,
+          //   ERRORES: error.array(),
+          // });
+        });
     });
   } catch (error) {
-    res.status(400).json({
-      MENSAJE: error.message,
-      ERRORES: error.array(),
+    res.status(422).json({
+      ERRCODE: error.code === undefined ? "GENERIC_ERROR" : error.code,
+      ERRMSG: error.message
     });
+    // res.status(400).json({
+    //   MENSAJE: error.message,
+    //   ERRORES: error.array(),
+    // });
   }
 };
 
