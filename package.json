@@ -1,6 +1,6 @@
 {
   "name": "api-mes-info",
-  "version": "1.0.0",
+  "version": "1.3.0",
   "description": "API that extracts information from MES.",
   "main": "index.js",
   "scripts": {
@@ -13,6 +13,7 @@
   "dependencies": {
     "body-parser": "^1.20.1",
     "bootstrap": "^5.2.3",
+    "cookie-parser": "^1.4.7",
     "cors": "^2.8.5",
     "dotenv": "^16.4.5",
     "easy-soap-request": "^5.6.1",
@@ -21,6 +22,7 @@
     "express-validator": "^6.14.2",
     "fast-xml-parser": "^4.5.0",
     "helmet": "^6.0.1",
+    "jose": "^5.10.0",
     "morgan": "^1.10.0",
     "mysql2": "^2.3.3",
     "node-oracledb": "^1.0.2",

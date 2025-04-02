@@ -157,3 +157,24 @@ We changed the response of some of the methods:
 # Changes done on 02/11/2025
 - Modified the `getBatchActualPositionSingle` method from the mesprod route. IT is going to use to query lots from a web app, and they needed the current processing status of the searched lot, something that previously wasn't return by the method.
 - added the line `app.use(cors())` (Line 29 on the app.js file) to avoid problems when consuming the API from localhost.
+
+
+# Changes done on 03/20/2025
+- Added a method to generate (`generatesessionjwt`) and validate (`verifyjwt`) JSON Web Tokens. These are POST methods. For the `generatesessionjwt`, the request body should be:
+
+          {
+            "UserID": "user",
+            "UserName": "User Name",
+            "UserPlant": "plant",
+            "RequestAppName": "app-name"
+          }
+
+
+For `verifyjwt`, the request body should be:
+
+          {
+            "Token": "a-230plus-string-representing-the-generated-token"
+          }
+
+
+- As for now, the token is stored as a normal key-value pair on the localStorage of the browser; it should be imperative to try to store it on the dedicated cookieStorage as this should be treated as such, but the generation/validation of the token is complete and functional as expected.

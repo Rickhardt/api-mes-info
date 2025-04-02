@@ -10,6 +10,7 @@ const helmet = require("helmet");
 const morgan = require("morgan");
 const fs = require("fs");
 const dotEnv = require('dotenv').config();
+const cookieParser = require('cookie-parser');
 
 //Custom references
 const repmesRoutes = require("./routes/repmes");
@@ -26,7 +27,8 @@ if(process.env.NODE_ENV === "Production") {
 }
 
 const app = express();
-app.use(cors());
+app.use(cors({ credentials: true, origin: "*", methods: 'GET,PUT,POST,PATCH', allowedHeaders: "Content-Type, Authorization" }));
+app.use(cookieParser());
 const accessLogStream = fs.createWriteStream(
   path.join(__dirname, "access.log"),
   { flags: "a" }
@@ -58,9 +60,6 @@ app.use(morgan("combined", { stream: accessLogStream }));
 app.use(bodyParser.json());
 
 app.use((req, res, next) => {
-  res.setHeader("Access-Control-Allow-Origin", "*");
-  res.setHeader("Access-Control-Allow-Methods", "GET");
-  res.setHeader("Access-Control-Allow-Headers", "Content-Type, Authorization");
   next();
 });
 

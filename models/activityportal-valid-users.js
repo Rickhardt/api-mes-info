@@ -24,6 +24,10 @@ exports.ActivityPortalValidUsers = newMySQLDatabase.define(
       type: sequelizeRef.STRING,
       allowNull: false,
     },
+    PLANT: {
+      type: sequelizeRef.STRING,
+      allowNull: false,
+    },
     ACTIVE: {
       type: sequelizeRef.INTEGER,
       allowNull: false,

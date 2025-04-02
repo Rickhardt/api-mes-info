@@ -43,9 +43,9 @@ exports.connectionString = (tableToQuery) => {
 exports.fwUserName = (userID) => {
   return new Promise((resolve, reject) => {
     asas.findAll({
-      attributes: ["USERNAME"],
+      attributes: ["USERNAME", "USERGROUP", "PLANT"],
       where: {
-        USERID: userID,
+        USERID: userID
       },
     })
       .then((userFullName) => resolve(userFullName))

@@ -92,6 +92,16 @@ router.post(
   othersController.postNewLocators
 );
 
+router.post(
+  "/generatesessionjwt",
+  othersController.generatesessionjwt
+);
+
+router.post(
+  "/verifyjwt",
+  othersController.verifyjwt
+);
+
 /***********************************************************/
 
 router.put(

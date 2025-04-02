@@ -2,7 +2,8 @@
 const { validationResult } = require("express-validator");
 const oracledb = require("oracledb");
 const soapRequest = require('easy-soap-request');
-const { XMLParser, XMLBuilder, XMLValidator} = require("fast-xml-parser");
+const { XMLParser } = require("fast-xml-parser");
+const jwt = require('jose');
 
 //Custom References
 const RepmesTables = require("../util/database");
@@ -1433,6 +1434,64 @@ exports.getShopOrderInfoFromEntireX = (req, res, next) => {
       ERRMSG: error.message
     });
     return;
+  }
+};
+
+exports.generatesessionjwt = (req, res, next) => {
+  try {
+    const privateKey = new TextEncoder().encode(process.env.JWTSECRET);
+    const customClaims = {
+      'UserID': req.body[0].UserID,
+      'UserName': req.body[0].UserName,
+      'UserPlant': req.body[0].UserPlant
+    }
+
+    new jwt.SignJWT(customClaims)
+    .setProtectedHeader({ alg: 'HS256' })
+    .setIssuedAt()
+    .setIssuer(req.body[0].RequesterAppName)
+    .setExpirationTime('900s')
+    .sign(privateKey).then((token) => {
+      res.cookie("sessionId", token, {
+        httpOnly: false,
+        secure: false,
+        maxAge: process.env.EXPIRYBASETIME * process.env.EXPIRYTIMEMULTIPLIER,
+        sameSite: 'lax'
+      });
+
+      res.status(200).json({
+        "MESSAGE": token
+      });
+    }).catch((err) => {
+      res.status(400).json({
+        ERRORES: err.message,
+      });
+    });
+  } catch (error) {
+    console.log(error);
+  }
+};
+
+exports.verifyjwt = (req, res, next) => {
+  try {
+
+    const privateKey = new TextEncoder().encode(process.env.JWTSECRET);
+
+    jwt.jwtVerify(req.body[0].Token, privateKey).then((results) => {
+      res.status(200).json({
+        "UserID": results.payload.UserID,
+        "UserName": results.payload.UserName,
+        "UserPlant": results.payload.UserPlant
+      });
+    }).catch((err) => {
+      res.status(400).json({
+        ERRORES: err.message,
+      });
+    });
+  } catch (error) {
+    res.status(400).json({
+      ERRORES: error.message,
+    });
   }
 };
 
