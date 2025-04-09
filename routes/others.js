@@ -146,4 +146,9 @@ router.put(
   othersController.putUpdateLocators
 );
 
+router.put(
+  "/updatepressproducttols",
+  othersController.updatePressingProductTols
+);
+
 module.exports = router;

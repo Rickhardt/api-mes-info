@@ -178,3 +178,31 @@ For `verifyjwt`, the request body should be:
 
 
 - As for now, the token is stored as a normal key-value pair on the localStorage of the browser; it should be imperative to try to store it on the dedicated cookieStorage as this should be treated as such, but the generation/validation of the token is complete and functional as expected.
+
+
+# Changes done on 04/08/2025
+- Added a method (`updatePressingProductTols`) to update tolerances for length, width and thickness for Pressing products, for this method a function to update records on tables on the different databases supported by this API was created and is called `updateValuesOnDB`. This is a PUT method, as such it should send a JSON as body of the request; for this method specifically, this JSON must be of the form:
+
+          {
+            "DESIGN_ANODE_LENGTH": value as decimal,
+            "DESIGN_ANODE_WIDTH": value as decimal,
+            "DESIGN_ANODE_THICKNESS": value as decimal,
+            "MIN_ANODE_LENGTH": value as decimal,
+            "MIN_ANODE_WIDTH": value as decimal,
+            "MIN_ANODE_THICKNESS": value as decimal,
+            "MAX_ANODE_LENGTH": value as decimal,
+            "MAX_ANODE_WIDTH": value as decimal,
+            "MAX_ANODE_THICKNESS": value as decimal,
+            "LOW_LENGTH_TOL": value as decimal,
+            "LOW_WIDTH_TOL": value as decimal,
+            "LOW_THICK_TOL": value as decimal,
+            "HIGH_LENGTH_TOL": value as decimal,
+            "HIGH_WIDTH_TOL": value as decimal,
+            "HIGH_THICK_TOL": value as decimal,
+            "MODIFIEDBY": UserID on Factory Work,
+            "PA_PART_TYPE": ProductName on Factory Work
+          }
+
+- Function `updateValuesOnDB` is table and database agnostic, meaning that it will work with any table so long as it already supported by the API. If a new table is to be supported the model should be created first (See file `activityportal-valid-users.js` to look at an example). Variable `databaseModel` let the function know which model should be use, again, this model should already exist on the API; `valuesToUpdate` is an JSON with all the fields that should be updated, the names of the keys should be the same as they are define on the table if they differ, an error would be thrown saying that the column(s) does not exists, the value should coincide with what is define on the table; `whereClauseValues` is another JSON with all the values that would appear on a WHERE clause in an standard SQL statement, what I said about key names and values for the other variable also apply here.
+
+It goes without saying that this method does not have a limit of how many units (i.e. each JSON correspond of a single record, to avoid confusion I will called them "units") can be send on the request, this implies that the request will take longer to process when many records need to be updated. Adding a similar function to delete and create records is not out of the question.

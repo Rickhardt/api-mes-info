@@ -1437,6 +1437,16 @@ exports.getShopOrderInfoFromEntireX = (req, res, next) => {
   }
 };
 
+/**
+ * Genera un JWT. Esto puede ser utilizado por diversas aplicaciones.
+ * El cuerpo de la petición debe ser un JSON que contenga la siguiente información
+ *    @UserID: es el identificador del usuario en el sistema (Puede ser un valor numérico, o alfanumérico)
+ *    @UserName: es el nombre y apellido del usuario (Esto se pensó en caso se necesite identificar en la aplicación al usuario que ha iniciado sesión por ejemplo)
+ *    @UserPlant: el nivel de acceso (Por ejemplo, el uso original de esto es para delimitar las plantas de Tantalio: Pressing, PQ, Assy o GLOBAL). Esto depende de cada aplicación
+ *    @RequesterAppName: el nombre de la aplicación que solicita la creación del JWT. Esto depende de qué nombre le da cada desarrollador a su aplicación.
+ * Solo puede enviarse JSON a la vez.
+ * @returns Un token encriptado
+ */
 exports.generatesessionjwt = (req, res, next) => {
   try {
     const privateKey = new TextEncoder().encode(process.env.JWTSECRET);
@@ -1472,6 +1482,10 @@ exports.generatesessionjwt = (req, res, next) => {
   }
 };
 
+/**
+ * Verifica la validez del JWT (Si no se ha alcanzado el tiempo expiración; si fue generado por esta API)
+ * @returns Los valores necesarios para reautenticar a un usuario en una aplicación.
+ */
 exports.verifyjwt = (req, res, next) => {
   try {
 
@@ -1686,6 +1700,95 @@ exports.putUpdateLocators = (req, res, next) => {
           });
       });
     });
+  } catch (error) {
+    res.status(400).json({
+      MENSAJE: error.message,
+      ERRORES: error.array(),
+    });
+  }
+};
+
+/**
+ * Actuliza la tabla fw_extended_custom_values.pressing_dimensions_parameters con los valores enviados en la petición.
+ * El cuerpo de la petición debe tener los siguientes valores:
+ * @PART_TYPE: El producto al que se le quiere actualizar los valores.
+ * @LENGTH: La longitud nominal para el producto.
+ * @WIDTH: El ancho nominal para el producto.
+ * @THICKNESS: El grosor nominal para el producto.
+ * @LEN_MIN: La longitud mínima para el producto (tomando en cuenta la tolerancia).
+ * @WIDTH_MIN: El ancho mínimo para el producto (tomando en cuenta la tolerancia).
+ * @THICK_MIN: El grosor mínimo para el producto (tomando en cuenta la tolerancia).
+ * @LEN_MAX: La longitud máxima para el producto (tomando en cuenta la tolerancia).
+ * @WIDTH_MAX: El ancho máximo para el producto (tomando en cuenta la tolerancia).
+ * @THICK_MAX: El grosor máximo para el producto (tomando en cuenta la tolerancia).
+ * @TOL_LOW_LEN: Que porcentaje hacia bajo puede variar la longitud.
+ * @TOL_LOW_WIDTH: Que porcentaje hacia bajo puede variar el ancho.
+ * @TOL_LOW_THICK: Que porcentaje hacia bajo puede variar el grosor.
+ * @TOL_HIGH_LEN: Que porcentaje hacia arriba puede variar la longitud.
+ * @TOL_HIGH_WIDTH: Que porcentaje hacia arriba puede variar el ancho.
+ * @TOL_HIGH_THICK: Que porcentaje hacia arriba puede variar el grosor.
+ * @MODIFIEDBY: El nombre del usuario que ha iniciado sesión en la aplicación que está intentando actualizar esta tabla.
+ * Los valore se van a redondear (hacia arriba) a 4 decimales.
+ * Pueden enviarse 1 o más JSON a la vez.
+ */
+exports.updatePressingProductTols = (req, res, next) => {
+  const errors = validationResult(req);
+  let valuesToUpdateArray = Array();
+  let partTypesToUpdate = Array();
+
+  if (!errors.isEmpty()) {
+    return res.json({
+      ERRORES: errors.array(),
+    });
+  }
+
+  //Se creean los objetos requeridos para usar en la función propia de actualización
+  req.body.map((value) => {
+    valuesToUpdateArray.push({
+      "DESIGN_ANODE_LENGTH": value.DESIGN_ANODE_LENGTH,
+      "DESIGN_ANODE_WIDTH": value.DESIGN_ANODE_WIDTH,
+      "DESIGN_ANODE_THICKNESS": value.DESIGN_ANODE_THICKNESS,
+      "MIN_ANODE_LENGTH": value.MIN_ANODE_LENGTH,
+      "MIN_ANODE_WIDTH": value.MIN_ANODE_WIDTH,
+      "MIN_ANODE_THICKNESS": value.MIN_ANODE_THICKNESS,
+      "MAX_ANODE_LENGTH": value.MAX_ANODE_LENGTH,
+      "MAX_ANODE_WIDTH": value.MAX_ANODE_WIDTH,
+      "MAX_ANODE_THICKNESS": value.MAX_ANODE_THICKNESS,
+      "LOW_LENGTH_TOL": value.LOW_LENGTH_TOL,
+      "LOW_WIDTH_TOL": value.LOW_WIDTH_TOL,
+      "LOW_THICK_TOL": value.LOW_THICK_TOL,
+      "HIGH_LENGTH_TOL": value.HIGH_LENGTH_TOL,
+      "HIGH_WIDTH_TOL": value.HIGH_WIDTH_TOL,
+      "HIGH_THICK_TOL": value.HIGH_THICK_TOL,
+      "MODIFIEDBY": value.MODIFIEDBY
+    });
+
+    partTypesToUpdate.push({
+      "PA_PART_TYPE": value.PA_PART_TYPE
+    });
+  });
+
+  //Ejecutando consulta a base de datos.
+  try {
+    RepmesTables.updateValuesOnDB(
+      "pressTols",
+      valuesToUpdateArray,
+      partTypesToUpdate
+    )
+      .then((results) => {
+        if (results) {
+          res.status(200).json("Table updated correctly");
+        } else {
+          throw new Error(results);
+        }
+      })
+      .catch((error) => {
+        res.status(422).json({
+          MENSAJE:
+            "Error while inserting values to table fw_extended_custom_values.pressing_dimensions_parameters",
+          ERRORES: error.message,
+        });
+      });
   } catch (error) {
     res.status(400).json({
       MENSAJE: error.message,
