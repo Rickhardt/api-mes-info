@@ -57,7 +57,9 @@ app.use("/img", express.static(path.join(__dirname, "img")));
 app.use(helmet());
 app.use(morgan("combined", { stream: accessLogStream }));
 
-app.use(bodyParser.json());
+// app.use(bodyParser.json());
+app.use(bodyParser.json({limit: '4gb'}))
+app.use(bodyParser.urlencoded({ limit: '4gb',extended: true }));
 
 app.use((req, res, next) => {
   next();

@@ -4,6 +4,7 @@ const oracledb = require("oracledb");
 const soapRequest = require('easy-soap-request');
 const { XMLParser } = require("fast-xml-parser");
 const jwt = require('jose');
+const nodemailer = require('nodemailer');
 
 //Custom References
 const RepmesTables = require("../util/database");
@@ -1743,28 +1744,30 @@ exports.updatePressingProductTols = (req, res, next) => {
   }
 
   //Se creean los objetos requeridos para usar en la función propia de actualización
-  req.body.map((value) => {
-    valuesToUpdateArray.push({
-      "DESIGN_ANODE_LENGTH": value.DESIGN_ANODE_LENGTH,
-      "DESIGN_ANODE_WIDTH": value.DESIGN_ANODE_WIDTH,
-      "DESIGN_ANODE_THICKNESS": value.DESIGN_ANODE_THICKNESS,
-      "MIN_ANODE_LENGTH": value.MIN_ANODE_LENGTH,
-      "MIN_ANODE_WIDTH": value.MIN_ANODE_WIDTH,
-      "MIN_ANODE_THICKNESS": value.MIN_ANODE_THICKNESS,
-      "MAX_ANODE_LENGTH": value.MAX_ANODE_LENGTH,
-      "MAX_ANODE_WIDTH": value.MAX_ANODE_WIDTH,
-      "MAX_ANODE_THICKNESS": value.MAX_ANODE_THICKNESS,
-      "LOW_LENGTH_TOL": value.LOW_LENGTH_TOL,
-      "LOW_WIDTH_TOL": value.LOW_WIDTH_TOL,
-      "LOW_THICK_TOL": value.LOW_THICK_TOL,
-      "HIGH_LENGTH_TOL": value.HIGH_LENGTH_TOL,
-      "HIGH_WIDTH_TOL": value.HIGH_WIDTH_TOL,
-      "HIGH_THICK_TOL": value.HIGH_THICK_TOL,
-      "MODIFIEDBY": value.MODIFIEDBY
-    });
+  req.body.forEach( element => {
+    element.forEach(value => {
+      valuesToUpdateArray.push({
+        "DESIGN_ANODE_LENGTH": value.DESIGN_ANODE_LENGTH,
+        "DESIGN_ANODE_WIDTH": value.DESIGN_ANODE_WIDTH,
+        "DESIGN_ANODE_THICKNESS": value.DESIGN_ANODE_THICKNESS,
+        "MIN_ANODE_LENGTH": value.MIN_ANODE_LENGTH,
+        "MIN_ANODE_WIDTH": value.MIN_ANODE_WIDTH,
+        "MIN_ANODE_THICKNESS": value.MIN_ANODE_THICKNESS,
+        "MAX_ANODE_LENGTH": value.MAX_ANODE_LENGTH,
+        "MAX_ANODE_WIDTH": value.MAX_ANODE_WIDTH,
+        "MAX_ANODE_THICKNESS": value.MAX_ANODE_THICKNESS,
+        "LOW_LENGTH_TOL": value.LOW_LENGTH_TOL,
+        "LOW_WIDTH_TOL": value.LOW_WIDTH_TOL,
+        "LOW_THICK_TOL": value.LOW_THICK_TOL,
+        "HIGH_LENGTH_TOL": value.HIGH_LENGTH_TOL,
+        "HIGH_WIDTH_TOL": value.HIGH_WIDTH_TOL,
+        "HIGH_THICK_TOL": value.HIGH_THICK_TOL,
+        "MODIFIEDBY": value.MODIFIEDBY
+      });
 
-    partTypesToUpdate.push({
-      "PA_PART_TYPE": value.PA_PART_TYPE
+      partTypesToUpdate.push({
+        "PA_PART_TYPE": value.PA_PART_TYPE
+      });
     });
   });
 
@@ -1793,6 +1796,76 @@ exports.updatePressingProductTols = (req, res, next) => {
     res.status(400).json({
       MENSAJE: error.message,
       ERRORES: error.array(),
+    });
+  }
+};
+
+/**
+ * 
+ * Envía un correo usando un servidor SMTP para notificar diversas acciones.
+ * Este método inicialmente se creo para enviar notificaciones cuando los repositorios de los proyectos escritos en VB6 de Cerámica se habían actualizados.
+ * 
+ * El cuerpo de la peticion deberia de tener:
+ * @smtpUser: Es quien envía el correo.
+ * @toUser: Es a quien se le quiere enviar el correo (Pueden ser varias personas, en ese caso los correos deben estar separados por coma: user1@domain.com, user2@domain.com, ... userN@domain.com).
+ * 
+ */
+exports.sendemail = (req, res, next) => {
+  try {
+    const smtpUser = req.body.SenderMail;
+    const toUser = req.body.RecipientMail;
+    const repoName = req.body.RepoName === undefined ? null : req.body.RepoName;
+    const smtpHost = process.env.SMTPHOST;
+    const smtpPort = process.env.SMTPPORT;
+
+    // Se verifica que si no se ha enviado el asunto (Subject) y el cuerpo (Body) del correo, entonces el nombre del repositorio se tuvo que haber enviado porque, por defecto, se entiende que este endpoint se va a usar para notificaciones de actualizaciones en los repositorios.
+    // Si ninguno de los tres valores se envía, entonces retornar con error y no hacer nada más
+    if(req.body.RepoName === undefined && req.body.MailSubject === undefined && req.body.MailBody === undefined)
+      res.status(400).json({ ERRORES: "Neither the subject nor the body of the email has been sent. You have to send both values to send a custom message or a repo name to send a default message"});
+
+
+    const subject = req.body.MailSubject === undefined ? `**THIS IS A TEST** There's a version for ${repoName}` : req.body.MailSubject;
+    const body =
+      req.body.MailBody === undefined
+        ? `**THIS IS A TEST**\n\n\n\n A new version for the app: ${repoName} has been deployed. Please, inform users that an update will be necesary so they allocate time to do so and avoid downtime as much as possible.\n\n\n\n This message was a test, please, dismissed this email.`
+        : req.body.MailBody;
+
+    // Se crea el transporter para el servidor SMTP
+    const transporter = nodemailer.createTransport({
+      host: smtpHost,
+      port: smtpPort,
+      secure: false,
+      ignoreTLS: true,
+    });
+
+    transporter
+      .verify()
+      .then(() => {
+        transporter.sendMail({
+          from: smtpUser,
+          to: toUser,
+          subject: subject,
+          text: body,
+        });
+      })
+      .then(() => {
+        res.status(200).json({
+          MESSAGE: "Mail Send Sucessfully.",
+        });
+      })
+      .catch((error) =>
+        res.status(400).json({
+          ERRORES: error,
+        })
+      )
+      .catch((error) =>
+        res.status(400).json({
+          ERRORES: error,
+        })
+      );
+  } catch (error) {
+    res.status(400).json({
+      ERRORES: error,
     });
   }
 };

@@ -102,6 +102,11 @@ router.post(
   othersController.verifyjwt
 );
 
+router.post(
+  "/sendemail",
+  othersController.sendemail
+);
+
 /***********************************************************/
 
 router.put(
