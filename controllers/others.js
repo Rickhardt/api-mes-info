@@ -5,9 +5,12 @@ const soapRequest = require('easy-soap-request');
 const { XMLParser } = require("fast-xml-parser");
 const jwt = require('jose');
 const nodemailer = require('nodemailer');
+const exec = require("child_process").exec;
 
 //Custom References
 const RepmesTables = require("../util/database");
+const { error } = require("console");
+const { stdout, stderr } = require("process");
 
 //Variables
 let batch;
@@ -1460,7 +1463,7 @@ exports.generatesessionjwt = (req, res, next) => {
     new jwt.SignJWT(customClaims)
     .setProtectedHeader({ alg: 'HS256' })
     .setIssuedAt()
-    .setIssuer(req.body[0].RequesterAppName)
+    .setIssuer(req.body.RequesterAppName)
     .setExpirationTime('900s')
     .sign(privateKey).then((token) => {
       res.cookie("sessionId", token, {
@@ -1492,7 +1495,8 @@ exports.verifyjwt = (req, res, next) => {
 
     const privateKey = new TextEncoder().encode(process.env.JWTSECRET);
 
-    jwt.jwtVerify(req.body[0].Token, privateKey).then((results) => {
+    jwt.jwtVerify(req.body[0].Token, privateKey).then((results, error) => {
+      console.log(results);
       res.status(200).json({
         "UserID": results.payload.UserID,
         "UserName": results.payload.UserName,
@@ -1569,30 +1573,36 @@ exports.putUpdateLocators = (req, res, next) => {
         MENSAJE:
           "No se puede insertar datos, un par LOCALIZADOR-BUFFER está incompleto. Verifique el cuerpo de la petición",
       });
-      break;
     default:
-      Object.keys(req.body).forEach((element) => {
-        locator.push(req.body[element]["LOCATOR"]);
-        occupied.push(parseInt(req.body[element]["OCCUPIED"]));
-        capacity.push(parseInt(req.body[element]["CAPACITY"]));
+      try {
+        Object.keys(req.body).forEach((element) => {
+          locator.push(req.body[element].LOCATOR);
+          occupied.push(parseInt(req.body[element].OCCUPIED));
+          capacity.push(parseInt(req.body[element].CAPACITY));
 
-        if (
-          req.body[element]["BATCH"] === "null" ||
-          req.body[element]["BATCH"] === "NULL"
-        ) {
-          batch.push(null);
-        } else {
-          batch.push(req.body[element]["BATCH"]);
-        }
-      });
+          if (
+            req.body[element].BATCH === "null" ||
+            req.body[element].BATCH === "NULL"
+          ) {
+            batch.push(null);
+          } else {
+            batch.push(req.body[element].BATCH);
+          }
+        });
 
-      bufferType = req.body[0]["BUFFER"];
-      break;
+        bufferType = req.body[0].BUFFER;
+        break;
+      } catch (error) {
+        return res.status(400).json({
+          ERRMSG:
+            error,
+        });
+      }
   }
 
   //Usuario utilizado para la inserción de datos
   user =
-    req.body[Object.keys(req.body)[Object.keys(req.body).length - 1]]["USER"];
+    req.body[0].USER;
 
   //Se verifica que el usuario exista y que tenga permisos de escritura en la base (por el momento esto significa que el rol sea UNIVERSAl)
   //Sentencia a utilizar para la verificación
@@ -1801,6 +1811,136 @@ exports.updatePressingProductTols = (req, res, next) => {
 };
 
 /**
+ * Verifica si un repositorio ha sido actualizado o no.
+ * 
+ * El cuerpo de la peticion deberia de tener:
+ * @repoOwner: Nombre del propietario del repositorio,
+ * @repoName: Nombre del repositorio
+ * 
+ * @returns Un mensaje diciendo si el repositorio ha sido actualizado o no.
+ */
+exports.verifyIsRepoHasBeenModified = (req, res, next) => {
+  let valuesToUpdateArray = Array();
+  let whereClauseValues = Array();
+
+  // Se verifica que ambas variable (Nombre de repositorio y propietario, hayan sido enviadas en la petición)
+  if (
+    (req.params.repoOwner === undefined && req.params.repoName === undefined) ||
+    (req.params.repoOwner === null && req.params.repoName === null) ||
+    (req.params.repoOwner === "" && req.params.repoName === "")
+  )
+    res
+      .status(400)
+      .json({
+        ERRORES:
+          "There's a problem with the Repo name and/or the owner; either none or one of them have not been sent.",
+      });
+
+  const repoOwner = req.params.repoOwner;
+  const repoName = req.params.repoName;
+  const subject = `**THIS IS A TEST** There's a new version for ${repoName}`;
+  const body = `A new version for the app: ${repoName} has been deployed. Please, inform users that an update will be necesary so they allocate time to do so and avoid downtime as much as possible.\n\n\n\n This message was a test, please, dismissed this email.`;
+  const command =
+    `curl -L \ -H "Accept: application/vnd.github+json" \ -H "Authorization: Bearer ${process.env.GITHUBTOKEN}" \ ` +
+    `-H "X-GitHub-Api-Version: 2022-11-28" \ https://api.github.com/repos/${repoOwner}/${repoName}`;
+
+  try {
+    child = exec(command, (error, stdout, stderr) => {
+      if (error !== null) {
+        res.status(403).json({
+          ERRORES: error,
+        });
+      }
+
+      //Se convierte en objeto el string que se obtiene de la standard output del comando
+      const commandResponse = JSON.parse(stdout);
+
+      //Se busca la hora de la última vez que se hizo push al repositorio
+      RepmesTables.getAppLastUpdate(commandResponse.name)
+        .then((results) => {
+          if (results !== undefined || results.length > 0) {
+            const lastUpdated = new Date(results[0].LASTUPDATED).toISOString();
+            const currentUpdate = new Date(
+              commandResponse.pushed_at
+            ).toISOString();
+
+            // Se verifica que la fecha de la última vez que se actualizó sea mayor que la fecha del último push que tiene el repositorio
+            //Si la última fecha es mayor, se debe enviar unn correo.
+            if (lastUpdated < currentUpdate) {
+              //Primero, se actualiza la hora en la que se actualizó el repositorio en la base de datos (Para evitar que se esté haciendo de forma manual)
+              valuesToUpdateArray.push({
+                "LASTUPDATED": currentUpdate.replace('T', ' ').replace('Z', ''),
+              });
+
+              whereClauseValues.push({
+                "APPNAME": repoName,
+              });
+              
+              RepmesTables.updateValuesOnDB(
+                "appUpdateLog",
+                valuesToUpdateArray,
+                whereClauseValues
+              )
+                .then(() => {
+                  //Ahora sí, se envía el correo
+                  // Se crea el transporter para el servidor SMTP
+                  //Se ocupa una utilidad creada por IT El Salvador, que consiste en insertar el mensaje en una base de datos.
+                  valuesToUpdateArray = [];
+                  valuesToUpdateArray.push({
+                    "reciepientMail": process.env.MAILRECIPIENT,
+                    "mailSubject": subject,
+                    "mailMessage": body
+                  });
+
+                  RepmesTables.updateValuesOnDB(
+                    "notificationsDB",
+                    valuesToUpdateArray,
+                    {}
+                  )
+                  .then(() => {
+                    res.status(200).json({
+                      MESSAGE: "Mail was queued to be sent.",
+                    });
+                  })
+                  .catch((error) => {
+                    res.status(400).json({
+                      ERRORES: error.message,
+                    })
+                  });
+                })
+                .catch((error) => {
+                  res.status(422).json({
+                    MENSAJE:
+                      "Error while inserting values to table fw_extended_custom_values.apps_update_log",
+                    ERRORES: error.message,
+                  });
+                });
+            } else {
+              res
+                .status(200)
+                .json({ MESSAGE: "App version is still the most up-to-date" });
+            }
+          } else {
+            throw new Error(results);
+          }
+        })
+        .catch((error) => {
+          res.status(422).json({
+            MENSAJE:
+              "Error while reading table fw_extended_custom_values.apps_update_log",
+            ERRORES: `${error.message}. Check is the repo name is added to table fw_extended_custom_values.apps_update_log; if it is, submit a ticket @ITHelp so the API maintainer checks what's wrong.`,
+          });
+        });
+    });
+  } catch (error) {
+    res.status(400).json({
+      ERRORES: error,
+    });
+  }
+};
+
+
+/**
  * 
  * Envía un correo usando un servidor SMTP para notificar diversas acciones.
  * Este método inicialmente se creo para enviar notificaciones cuando los repositorios de los proyectos escritos en VB6 de Cerámica se habían actualizados.
@@ -1866,6 +2006,73 @@ exports.sendemail = (req, res, next) => {
   } catch (error) {
     res.status(400).json({
       ERRORES: error,
+    });
+  }
+};
+
+/**
+ * 
+ * Método que busca todos los números de parte que están existen en la tabla fw_extended_custom_values.pressing_dimensions_parameters
+ * Está consulta se usa principalmente en el sitio https://fwrulesapi.avxels.com/eng-activities/main-page/
+ * 
+ * @returns Un objeto con todos los números de parte de PA disponibles actualmente 
+ */
+exports.getPaProductForTols = (req, res, next) => {
+  const productsArray = Array();
+
+  //Ejecutando consulta a base de datos.
+  try {
+    RepmesTables.getPressingProductOnTolDimensionsTable()
+      .then((results) => {
+        if (results !== undefined || results.length > 0 ) {
+          res.status(200).json(results);
+        } else {
+          throw new Error(results);
+        }
+      })
+      .catch((error) => {
+        res.status(422).json({
+          MENSAJE:
+            "Error while reading table fw_extended_custom_values.pressing_dimensions_parameters",
+          ERRORES: error.message,
+        });
+      });
+  } catch (error) {
+    res.status(400).json({
+      MENSAJE: error.message,
+      ERRORES: error.array(),
+    });
+  }
+};
+
+/**
+ * 
+ * Método que busca los límites inferior y superior, valores mínimos y máximos actuales para los productos PA. Está información se busca en la tabla fw_extended_custom_values.pressing_dimensions_parameters
+ * Esta consulta se usa principalmente en el sitio https://fwrulesapi.avxels.com/eng-activities/main-page/
+ * 
+ */
+exports.getPaProductDimensions = (req, res, next) => {
+  //Ejecutando consulta a base de datos.
+  try {
+    RepmesTables.getPressingProductDimensions(req.params.paProduct)
+      .then((results) => {
+        if (results !== undefined || results.length > 0 ) {
+          res.status(200).json(results);
+        } else {
+          throw new Error(results);
+        }
+      })
+      .catch((error) => {
+        res.status(422).json({
+          MENSAJE:
+            "Error while reading table fw_extended_custom_values.pressing_dimensions_parameters",
+          ERRORES: error.message,
+        });
+      });
+  } catch (error) {
+    res.status(400).json({
+      MENSAJE: error.message,
+      ERRORES: error.array(),
     });
   }
 };

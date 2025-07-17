@@ -1017,3 +1017,97 @@ exports.getBatchStepCount = (req, res, next) => {
     });
   }
 };
+
+/*Retorna todos los lotes activos o en Hold en la planta que se haya enviado en la petición
+ * Retorna:
+ *        - Número del lote
+ *        - Estado del lote (Active o Hold)
+ *        - Cantidad de unidades
+ *        - Paso actual del lote
+ *        - Handle
+ * 
+ * Extraído de MESSALPROD
+ */
+exports.getCurrentWipLotsInPlant = (req, res, next) => {
+  const errors = validationResult(req);
+  sql = "";
+  let plantToSearch = "";
+
+  if (!errors.isEmpty()) {
+    return res.json({
+      ERRORES: errors.array(),
+    });
+  }
+
+  let responseToSend = {
+    MENSAJE:
+      "Información actual del lote. Esto es tal cual se ve en el cliente de Factory Works.",
+  };
+
+  switch (req.params.plantName) {
+    case "ASSY":
+      plantToSearch = "S_ASO_";
+      break;
+    case "CHEMICAL":
+      plantToSearch = "S_PRO_";
+      break;
+    case "PRESS":
+      plantToSearch = "S_PSO_";
+      break;
+    case "ANODE":
+      plantToSearch = "S_ALO_";
+      break;
+    case "CONF":
+      plantToSearch = "S_ACO_";
+      break;
+
+    default:
+      plantToSearch = "S_ASO_";
+      break;
+  }
+
+  //Formando la sentencia para número desconocido de valores
+  sql = `SELECT A.APPID, A.PROCESSINGSTATUS, A.COMPONENTQTY, C.STEPNAME, C.HANDLE
+         FROM FW_PROD.FWLOT A
+         INNER JOIN FW_PROD.FWLOT_N2M B ON B.FROMID = A.SYSID
+         INNER JOIN FW_PROD.FWWIPSTEP C ON C.SYSID = B.TOID
+         WHERE A.PROCESSINGSTATUS IN ('Active', 'Hold') AND REGEXP_LIKE(C.STEPNAME, :v1) AND
+	             TO_DATE(SUBSTR(C.TIMEHERESINCE, 1, 15), 'YYYY-MM-DD HH24:MI:SS') >= ADD_MONTHS(CURRENT_DATE, -12)`;
+
+  //Ejecutando consulta en la base de datos
+  try {
+    RepmesTables.credentialResults("MESSALPROD").then((results) => {
+      credentials = results;
+
+      RepmesTables.connectionString("MESSALPROD").then((results) => {
+        RepmesTables.connectionRepmes(credentials, results)
+          .then((results) => {
+            results.getConnection().then((oracleDbConnection) => {
+              oracleDbConnection
+                .execute(sql, [plantToSearch])
+                .then((results) => {
+                  res.status(200).json(results.rows);
+                })
+                .catch((error) => {
+                  res.status(422).json({
+                    MENSAJE: error.message,
+                    ERRORES: error,
+                  });
+                });
+            });
+          })
+          .catch((error) => {
+            res.status(422).json({
+              MENSAJE: error.message,
+              ERRORES: error.array(),
+            });
+          });
+      });
+    });
+  } catch (error) {
+    res.status(400).json({
+      MENSAJE: error.message,
+      ERRORES: error.array(),
+    });
+  }
+};

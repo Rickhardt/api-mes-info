@@ -12,3 +12,9 @@ exports.newMySQLDatabase = new sequelizeRef(process.env.FWAPITABLE, process.env.
   host: process.env.HOST,
   port: process.env.PORT
 });
+
+exports.emailNotificationsMySQLDatabase = new sequelizeRef(process.env.NOTIFICATIONSDB, process.env.EMAILNOTIFICATIONSDBUSERNAME, process.env.EMAILNOTIFICATIONSDBPASSWORD, {
+  dialect: process.env.DIALECT,
+  host: process.env.HOST,
+  port: process.env.PORT
+});

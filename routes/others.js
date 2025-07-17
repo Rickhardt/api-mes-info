@@ -48,6 +48,10 @@ router.get(
   othersController.getShopOrderInfoFromEntireX
 );
 
+router.get("/getpaproductsfortol", othersController.getPaProductForTols);
+router.get("/verifyisrepomodified/:repoOwner/:repoName", othersController.verifyIsRepoHasBeenModified);
+router.get("/getpaproductsdimensions/:paProduct", othersController.getPaProductDimensions);
+
 /************************************************************/
 
 router.post(
@@ -117,20 +121,14 @@ router.put(
         contadorMalas = 0;
         contador = 0;
 
-        Object.keys(req.body).forEach((element) => {
+        req.body.map((element) => {
           if (
-            (!Object.keys(req.body[element]).every((key) => {
-              return updateLocatorKeys.includes(key);
-            }) &&
-              !Object.keys(req.body[element]).every((key) => {
-                return userKeys.includes(key);
-              })) ||
-            (Object.keys(req.body[element]).every((key) => {
-              return updateLocatorKeys.includes(key);
-            }) &&
-              Object.keys(req.body[element]).every((key) => {
-                return userKeys.includes(key);
-              }))
+            !element.hasOwnProperty("LOCATOR") &&
+            !element.hasOwnProperty("USER") &&
+            !element.hasOwnProperty("BUFFER") &&
+            !element.hasOwnProperty("BATCH") &&
+            !element.hasOwnProperty("OCCUPIED") &&
+            !element.hasOwnProperty("CAPACITY")
           ) {
             contadorMalas++;
           }

@@ -1,6 +1,6 @@
 //third-party packages
 const oracledb = require("oracledb");
-const { QueryTypes } = require('sequelize');
+const { QueryTypes, where, Op } = require('sequelize');
 
 oracledb.outFormat = oracledb.OUT_FORMAT_OBJECT;
 
@@ -9,8 +9,12 @@ const Credentials = require("../models/credentials-table.js");
 const OracleDBConnections = require("../models/oracle-connections.js");
 const ActivityPortalValidUsers = require("../models/activityportal-valid-users.js");
 const PressingDimensionsParameters = require("../models/pressing_dimensions_parameters.js");
+const AppUpdateLogModel = require("../models/app_update_log.js");
+const NotificationsDBModel = require("../models/notifications-db.js");
 const ActivityPortalUsers = ActivityPortalValidUsers.ActivityPortalValidUsers;
 const pressTols = PressingDimensionsParameters.PressingDimensionsParameters
+const appUpdateLog = AppUpdateLogModel.AppUpdateLogModel;
+const notificationsDB = NotificationsDBModel.NotificationsDBModel;
 
 /************************ Consultas bases MySQL ************************/
 
@@ -60,10 +64,61 @@ exports.fwUserName = (userID) => {
  * Se conecta la base de datos fw_extended_custom_values
  * @returns objecto de conexión de la tabla
  */
-exports.pressingDimensionTols = () => {
+exports.getPressingProductOnTolDimensionsTable = () => {
   return new Promise((resolve, reject) => {
-    pressTols.findAll()
+    pressTols
+      .findAll({
+        attributes: ['PA_PART_TYPE'],
+        where: { 
+          PA_PART_TYPE: { 
+            [Op.and]: { 
+              [Op.ne]: null, 
+              [Op.ne]: "" 
+            } 
+          } 
+        }
+      })
       .then((credentials) => resolve(credentials))
+      .catch((err) => reject(err));
+  });
+};
+
+exports.getPressingProductDimensions = (paProduct) => {
+  return new Promise((resolve, reject) => {
+    pressTols
+      .findAll({
+        attributes: ['DESIGN_ANODE_LENGTH', 'LOW_LENGTH_TOL', 'HIGH_LENGTH_TOL', 'MIN_ANODE_LENGTH', 'MAX_ANODE_LENGTH',
+                     'DESIGN_ANODE_WIDTH', 'LOW_WIDTH_TOL', 'HIGH_WIDTH_TOL', 'MIN_ANODE_WIDTH', 'MAX_ANODE_WIDTH',
+                     'DESIGN_ANODE_THICKNESS', 'LOW_THICK_TOL', 'HIGH_THICK_TOL', 'MIN_ANODE_THICKNESS', 'MAX_ANODE_THICKNESS'],
+        where: { 
+          PA_PART_TYPE: {
+            [Op.eq]: paProduct,
+          },
+        }
+      })
+      .then((credentials) => resolve(credentials))
+      .catch((err) => reject(err));
+  });
+};
+
+/**
+ * Busca la fecha y hora de la última vez que se hizo push a un repositorio. Esto se guarda en la tabla fw_extended_custom_values.apps_update_log
+ * 
+ * @param {string} appName 
+ * @returns La fecha y hora de la última actualización
+ */
+exports.getAppLastUpdate = (appName) => {
+  return new Promise((resolve, reject) => {
+    appUpdateLog
+      .findAll({
+        attributes: ['LASTUPDATED'],
+        where: { 
+          APPNAME: {
+            [Op.eq]: appName,
+          },
+        }
+      })
+      .then((results) => resolve(results))
       .catch((err) => reject(err));
   });
 };
@@ -76,34 +131,62 @@ exports.pressingDimensionTols = () => {
  * @returns true, si los valores fueron actualizados sin problemas; un objeto `error` en otro caso.
  */
 exports.updateValuesOnDB = (databaseModel, valuesToUpdate, whereClauseValues) => {
-  switch (databaseModel) {
-    case "credentials":
-      databaseModel = Credentials;
-      break;
-    case "oracleConn":
-      databaseModel = OracleDBConnections;
-      break;
-    case "activityPortals":
-      databaseModel = ActivityPortalUsers;
-      break;
-    case "pressTols":
-      databaseModel = pressTols;
-      break;
-    default:
-      break;
-  }
-
   return new Promise((resolve, reject) => {
-    for (let i = 0; i < valuesToUpdate.length; i++) {
-      databaseModel
-        .update(valuesToUpdate[i], { where: whereClauseValues[i] })
-        .catch((error) => {
-          reject(error);
-          return;
-        });
+    switch (databaseModel) {
+      case "credentials":
+        databaseModel = Credentials;
+        break;
+      case "oracleConn":
+        databaseModel = OracleDBConnections;
+        break;
+      case "activityPortals":
+        databaseModel = ActivityPortalUsers;
+        break;
+      case "pressTols":
+        for (let i = 0; i < valuesToUpdate.length; i++) {
+          pressTols
+            .update(valuesToUpdate[i], { where: whereClauseValues[i] })
+            .then(() => resolve(true))
+            .catch((error) => {
+              reject(error);
+              return;
+            });
+        }
+        break;
+      case "appUpdateLog":
+        appUpdateLog
+          .update(
+            { LASTUPDATED: valuesToUpdate[0].LASTUPDATED },
+            { 
+              where: 
+                    {
+                      APPNAME: {
+                        [Op.eq]: whereClauseValues[0].APPNAME,
+                      }
+                    }
+            }
+          )
+          .then(() => resolve(true))
+          .catch((error) => {
+            reject(error);
+            return;
+          });
+        break;
+      case "notificationsDB":
+        notificationsDB
+          .create(
+            { 
+              destinatario_correo: valuesToUpdate[0].recipientMail,
+              Asunto: valuesToUpdate[0].mailSubject,
+              Mensaje: valuesToUpdate[0].mailMessage,
+            }
+          )
+          .then(() => resolve(true))
+          .catch((error) => {
+            reject(error);
+          });
+        break;
     }
-
-    resolve(true);
   });
 };
 /***********************************************************************/
