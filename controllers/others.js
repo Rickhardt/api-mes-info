@@ -652,9 +652,9 @@ exports.getLocationInformation = (req, res, next) => {
 /**
  * Nombre completo de usurio logueado a pagina https://fwrulesapi.avxels.com/eng-activities/main-page/ (La version que escrita en React)
  * La forma que este metodo va a esperar la respuesta es /fwusernamebyid?userid=user. Por ejemplo, /fwusernamebyid?userid=LetoA
- * @param {*} req 
- * @param {*} res 
- * @param {*} next 
+ * @param {*} req
+ * @param {*} res
+ * @param {*} next
  * @returns Un string con el nombre completo
  */
 ///Extraído de MySQL
@@ -908,7 +908,7 @@ exports.getEntireXStatus = (req, res, next) => {
                        </adm:isServiceActive>
                    </soapenv:Body>
                  </soapenv:Envelope>`;
-    
+
     // usage of module
     (async () => {
       const { response } = await soapRequest({ url: url, headers: sampleHeaders, xml: xml, timeout: 1000 });
@@ -917,7 +917,7 @@ exports.getEntireXStatus = (req, res, next) => {
 
       if(jobj['soapenv:Envelope']['soapenv:Body']['ns:isServiceActiveResponse']['ns:return'] === true && statusCode === 200){
         res.status(200).json({
-         "El servidor respondió": "OK" 
+         "El servidor respondió": "OK"
         });
       } else {
         res.status(503).json({
@@ -1289,7 +1289,7 @@ exports.getShopOrderInfoFromEntireX = (req, res, next) => {
             return;
           });
     }
-    
+
     if(res.headerSent === true)
       return;
 
@@ -1812,11 +1812,11 @@ exports.updatePressingProductTols = (req, res, next) => {
 
 /**
  * Verifica si un repositorio ha sido actualizado o no.
- * 
+ *
  * El cuerpo de la peticion deberia de tener:
  * @repoOwner: Nombre del propietario del repositorio,
  * @repoName: Nombre del repositorio
- * 
+ *
  * @returns Un mensaje diciendo si el repositorio ha sido actualizado o no.
  */
 exports.verifyIsRepoHasBeenModified = (req, res, next) => {
@@ -1838,10 +1838,13 @@ exports.verifyIsRepoHasBeenModified = (req, res, next) => {
 
   const repoOwner = req.params.repoOwner;
   const repoName = req.params.repoName;
-  const subject = `There's a new version for ${repoName}`;
-  const body = `A new version for the app: ${repoName} has been deployed.
-  
-                Please, inform users that an update will be necesary so they allocate time to do so and avoid downtime as much as possible.`;
+  // const subject = `There's a new version for ${repoName}`;
+  const subject = ` THIS IS A TEST.`;
+  // const body = `A new version for the app: ${repoName} has been deployed.
+
+  //               Please, inform users that an update will be necesary so they allocate time to do so and avoid downtime as much as possible.`;
+
+    const body = `THIS IS A TEST. THIS IS A TEST. THIS IS A TEST. THIS IS A TEST. THIS IS A TEST. THIS IS A TEST. THIS IS A TEST.`;
   const command =
     `curl -L \ -H "Accept: application/vnd.github+json" \ -H "Authorization: Bearer ${process.env.GITHUBTOKEN}" \ ` +
     `-H "X-GitHub-Api-Version: 2022-11-28" \ https://api.github.com/repos/${repoOwner}/${repoName}`;
@@ -1877,7 +1880,7 @@ exports.verifyIsRepoHasBeenModified = (req, res, next) => {
               whereClauseValues.push({
                 "APPNAME": repoName,
               });
-              
+
               RepmesTables.updateValuesOnDB(
                 "appUpdateLog",
                 valuesToUpdateArray,
@@ -1888,8 +1891,8 @@ exports.verifyIsRepoHasBeenModified = (req, res, next) => {
                   // Se crea el transporter para el servidor SMTP
                   //Se ocupa una utilidad creada por IT El Salvador, que consiste en insertar el mensaje en una base de datos.
                   valuesToUpdateArray = [];
+
                   valuesToUpdateArray.push({
-                    "recipientMail": process.env.MAILRECIPIENT,
                     "mailSubject": subject,
                     "mailMessage": body
                   });
@@ -1943,14 +1946,14 @@ exports.verifyIsRepoHasBeenModified = (req, res, next) => {
 
 
 /**
- * 
+ *
  * Envía un correo usando un servidor SMTP para notificar diversas acciones.
  * Este método inicialmente se creo para enviar notificaciones cuando los repositorios de los proyectos escritos en VB6 de Cerámica se habían actualizados.
- * 
+ *
  * El cuerpo de la peticion deberia de tener:
  * @smtpUser: Es quien envía el correo.
  * @toUser: Es a quien se le quiere enviar el correo (Pueden ser varias personas, en ese caso los correos deben estar separados por coma: user1@domain.com, user2@domain.com, ... userN@domain.com).
- * 
+ *
  */
 exports.sendemail = (req, res, next) => {
   try {
@@ -2013,11 +2016,11 @@ exports.sendemail = (req, res, next) => {
 };
 
 /**
- * 
+ *
  * Método que busca todos los números de parte que están existen en la tabla fw_extended_custom_values.pressing_dimensions_parameters
  * Está consulta se usa principalmente en el sitio https://fwrulesapi.avxels.com/eng-activities/main-page/
- * 
- * @returns Un objeto con todos los números de parte de PA disponibles actualmente 
+ *
+ * @returns Un objeto con todos los números de parte de PA disponibles actualmente
  */
 exports.getPaProductForTols = (req, res, next) => {
   const productsArray = Array();
@@ -2048,10 +2051,10 @@ exports.getPaProductForTols = (req, res, next) => {
 };
 
 /**
- * 
+ *
  * Método que busca los límites inferior y superior, valores mínimos y máximos actuales para los productos PA. Está información se busca en la tabla fw_extended_custom_values.pressing_dimensions_parameters
  * Esta consulta se usa principalmente en el sitio https://fwrulesapi.avxels.com/eng-activities/main-page/
- * 
+ *
  */
 exports.getPaProductDimensions = (req, res, next) => {
   //Ejecutando consulta a base de datos.

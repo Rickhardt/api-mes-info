@@ -173,10 +173,14 @@ exports.updateValuesOnDB = (databaseModel, valuesToUpdate, whereClauseValues) =>
           });
         break;
       case "notificationsDB":
-        notificationsDB
+        const mailRecipientArrayString = process.env.MAILRECIPIENT;
+        const mailRecipientArray = mailRecipientArrayString.split(',');
+
+        for (let index = 0; index < mailRecipientArray.length; index++) {
+          notificationsDB
           .create(
             { 
-              destinatario_correo: valuesToUpdate[0].recipientMail,
+              destinatario_correo: mailRecipientArray[index],
               Asunto: valuesToUpdate[0].mailSubject,
               Mensaje: valuesToUpdate[0].mailMessage,
             }
@@ -185,6 +189,7 @@ exports.updateValuesOnDB = (databaseModel, valuesToUpdate, whereClauseValues) =>
           .catch((error) => {
             reject(error);
           });
+        }
         break;
     }
   });
