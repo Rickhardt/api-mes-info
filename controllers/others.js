@@ -1838,8 +1838,10 @@ exports.verifyIsRepoHasBeenModified = (req, res, next) => {
 
   const repoOwner = req.params.repoOwner;
   const repoName = req.params.repoName;
-  const subject = `**THIS IS A TEST** There's a new version for ${repoName}`;
-  const body = `A new version for the app: ${repoName} has been deployed. Please, inform users that an update will be necesary so they allocate time to do so and avoid downtime as much as possible.\n\n\n\n This message was a test, please, dismissed this email.`;
+  const subject = `There's a new version for ${repoName}`;
+  const body = `A new version for the app: ${repoName} has been deployed.
+  
+                Please, inform users that an update will be necesary so they allocate time to do so and avoid downtime as much as possible.`;
   const command =
     `curl -L \ -H "Accept: application/vnd.github+json" \ -H "Authorization: Bearer ${process.env.GITHUBTOKEN}" \ ` +
     `-H "X-GitHub-Api-Version: 2022-11-28" \ https://api.github.com/repos/${repoOwner}/${repoName}`;
