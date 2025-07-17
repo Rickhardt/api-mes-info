@@ -1887,7 +1887,7 @@ exports.verifyIsRepoHasBeenModified = (req, res, next) => {
                   //Se ocupa una utilidad creada por IT El Salvador, que consiste en insertar el mensaje en una base de datos.
                   valuesToUpdateArray = [];
                   valuesToUpdateArray.push({
-                    "reciepientMail": process.env.MAILRECIPIENT,
+                    "recipientMail": process.env.MAILRECIPIENT,
                     "mailSubject": subject,
                     "mailMessage": body
                   });
