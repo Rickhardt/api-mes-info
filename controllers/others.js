@@ -691,6 +691,80 @@ exports.getFWUserNameByUserId = (req, res, next) => {
   }
 };
 
+/**
+ * Roles asociados al usuario logueado a pagina https://fwrulesapi.avxels.com/eng-activities/main-page/ (La version que está escrita en React)
+ * @param {*} req El cuerpo de la petición debe ser el usuario con el se loguea a Factory Works. Por ejemplo, LetoA
+ * @param {*} res
+ * @param {*} next
+ * @returns Un JSON con los roles asociados al usuario
+ */
+//Extraído de Oracle
+exports.getFWUserRoles = (req, res, next) => {
+  const errors = validationResult(req);
+
+  if (!errors.isEmpty()) {
+    return res.json({
+      ERRORES: errors.array(),
+    });
+  }
+
+  let responseToSend = {
+    MENSAJE:
+      "Hubo un problema al buscar los roles asignados al usuario.",
+  };
+
+  if(req.query.userid === undefined || req.query.userid === null || req.query.userid === "") {
+    return res.status(422).json({
+      MENSAJE: "No se puede buscar información sin un ID de usuario.",
+    });
+  }
+
+  const userid = req.query.userid;
+
+  //Formando la sentencia para número desconocido de valores
+  sql = `SELECT A.USERGROUPNAME
+         FROM FW_PROD.FWUSERGROUP A
+         INNER JOIN FW_PROD.FWUSERGROUP_N2M B ON B.FROMID = A.SYSID
+         INNER JOIN FW_PROD.FWUSERPROFILE C ON C.SYSID = B.TOID
+         WHERE C.USERNAME = :v0`;
+
+  //Ejecutando consulta en la base de datos
+  try {
+    RepmesTables.credentialResults("MESSALPROD").then((results) => {
+      credentials = results;
+      RepmesTables.connectionString("MESSALPROD").then((results) => {
+        RepmesTables.connectionRepmes(credentials, results)
+          .then((results) => {
+            results.getConnection().then((oracleDbConnection) => {
+              oracleDbConnection
+                .execute(sql, [userid])
+                .then((results) => {
+                  res.status(200).json(results.rows);
+                })
+                .catch((error) => {
+                  res.status(422).json({
+                    MENSAJE: error.message,
+                    ERRORES: error,
+                  });
+                });
+            });
+          })
+          .catch((error) => {
+            res.status(400).json({
+              MENSAJE: responseToSend,
+              ERRORES: error.message,
+            });
+          });
+      });
+    });
+  } catch (error) {
+    res.status(400).json({
+      MENSAJE: responseToSend,
+      ERRORES: error.message,
+    });
+  }
+};
+
 /****************************** POST methods **********************************/
 
 ///Inserta localizadores nuevos
@@ -1457,14 +1531,15 @@ exports.generatesessionjwt = (req, res, next) => {
     const customClaims = {
       'UserID': req.body[0].UserID,
       'UserName': req.body[0].UserName,
-      'UserPlant': req.body[0].UserPlant
+      'UserPlant': req.body[0].UserPlant,
+      'UserGroups': req.body[0].UserGroups
     }
 
     new jwt.SignJWT(customClaims)
     .setProtectedHeader({ alg: 'HS256' })
     .setIssuedAt()
     .setIssuer(req.body.RequesterAppName)
-    .setExpirationTime('900s')
+    .setExpirationTime(process.env.JWTEXPIRYTIME.toString() + 's')
     .sign(privateKey).then((token) => {
       res.cookie("sessionId", token, {
         httpOnly: false,
@@ -1500,7 +1575,8 @@ exports.verifyjwt = (req, res, next) => {
       res.status(200).json({
         "UserID": results.payload.UserID,
         "UserName": results.payload.UserName,
-        "UserPlant": results.payload.UserPlant
+        "UserPlant": results.payload.UserPlant,
+        "UserGroups": results.payload.UserGroups
       });
     }).catch((err) => {
       res.status(400).json({
@@ -2020,6 +2096,7 @@ exports.sendemail = (req, res, next) => {
  * Método que busca todos los números de parte que están existen en la tabla fw_extended_custom_values.pressing_dimensions_parameters
  * Está consulta se usa principalmente en el sitio https://fwrulesapi.avxels.com/eng-activities/main-page/
  *
+ * Extraído de MYSQL
  * @returns Un objeto con todos los números de parte de PA disponibles actualmente
  */
 exports.getPaProductForTols = (req, res, next) => {
@@ -2052,9 +2129,10 @@ exports.getPaProductForTols = (req, res, next) => {
 
 /**
  *
- * Método que busca los límites inferior y superior, valores mínimos y máximos actuales para los productos PA. Está información se busca en la tabla fw_extended_custom_values.pressing_dimensions_parameters
+ * Método que busca los límites inferior y superior, valores mínimos y máximos actuales para los productos PA. Está información se busca en la tabla fw_extended_custom_values.pressing_dimensions_parameters.
  * Esta consulta se usa principalmente en el sitio https://fwrulesapi.avxels.com/eng-activities/main-page/
  *
+ * Extraído de MYSQL
  */
 exports.getPaProductDimensions = (req, res, next) => {
   //Ejecutando consulta a base de datos.
@@ -2078,6 +2156,98 @@ exports.getPaProductDimensions = (req, res, next) => {
     res.status(400).json({
       MENSAJE: error.message,
       ERRORES: error.array(),
+    });
+  }
+};
+
+/**
+ *
+ * Método que busca los pasos activos en las plantas. Se puede enviar una planta a la vez (Como S_PSO_ o S_ASO_) o nada, en caso de no enviar nada en la petición va retornar todos los pasos que existen en MES para las 4 plantas (Pressing, Proceso Químico, Ensamble y Conformal).
+ * Esta consulta se usa principalmente en el sitio https://fwrulesapi.avxels.com/eng-activities/main-page/ (La versión de React)
+ *
+ * Extraído de MESSALPROD
+ */
+exports.getActiveStepsInPlant = (req, res, next) => {
+  let responseToSend = {
+    MENSAJE:
+      "Hubo un problema al buscar los roles asignados al usuario.",
+  };
+
+  if(req.query.plantNickName !== undefined && req.query.plantNickName !== null && req.query.plantNickName !== "" && req.query.plantNickName !== "S_PSO_" && req.query.plantNickName !== "S_PRO_" && req.query.plantNickName !== "S_ASO_" && req.query.plantNickName !== "S_ACO_") {
+    return res.status(422).json({
+      MENSAJE: "Se envío un nombre de planta incorrecto.",
+    });
+  }
+  
+  //Ejecutando consulta en la base de datos
+  try {
+    RepmesTables.credentialResults("MESSALPROD").then((results) => {
+      credentials = results;
+      RepmesTables.connectionString("MESSALPROD").then((results) => {
+        RepmesTables.connectionRepmes(credentials, results)
+          .then((results) => {
+            if (
+              req.query.plantNickName === undefined ||
+              req.query.plantNickName === null ||
+              req.query.plantNickName === ""
+            ) {
+              //Formando la sentencia para número desconocido de valores
+              sql = `SELECT C.STEPNAME
+                     FROM FW_PROD.FWSTEP A
+                     INNER JOIN FW_PROD.FWSTEP_N2M B ON B.FROMID = A.SYSID
+                     INNER JOIN FW_PROD.FWSTEPVERSION C ON C.SYSID = B.TOID
+                     WHERE C.REVSTATE = 'Active'`;
+
+              results.getConnection().then((oracleDbConnection) => {
+                oracleDbConnection
+                  .execute(sql)
+                  .then((results) => {
+                    res.status(200).json(results.rows);
+                  })
+                  .catch((error) => {
+                    res.status(422).json({
+                      MENSAJE: error.message,
+                      ERRORES: error,
+                    });
+                  });
+              });
+            } else {
+              const plantNickName = req.query.plantNickName;
+
+              //Formando la sentencia para número desconocido de valores
+              sql = `SELECT C.STEPNAME
+                     FROM FW_PROD.FWSTEP A
+                     INNER JOIN FW_PROD.FWSTEP_N2M B ON B.FROMID = A.SYSID
+                     INNER JOIN FW_PROD.FWSTEPVERSION C ON C.SYSID = B.TOID
+                     WHERE SUBSTR(C.STEPNAME, 1, 6) = :v0 AND C.REVSTATE = 'Active'`;
+
+              results.getConnection().then((oracleDbConnection) => {
+                oracleDbConnection
+                  .execute(sql, [plantNickName])
+                  .then((results) => {
+                    res.status(200).json(results.rows);
+                  })
+                  .catch((error) => {
+                    res.status(422).json({
+                      MENSAJE: error.message,
+                      ERRORES: error,
+                    });
+                  });
+              });
+            }
+          })
+          .catch((error) => {
+            res.status(400).json({
+              MENSAJE: responseToSend,
+              ERRORES: error.message,
+            });
+          });
+      });
+    });
+  } catch (error) {
+    res.status(400).json({
+      MENSAJE: responseToSend,
+      ERRORES: error.message,
     });
   }
 };

@@ -7,10 +7,11 @@ const batchesController = require("../controllers/batches");
 const productController = require("../controllers/product");
 const equipmentController = require("../controllers/equipment");
 const stepController = require("../controllers/step");
+const othersController = require("../controllers/others");
 
 const router = express.Router();
 
-//Cuenta cuantos elementos del JSON tienen pares llave-valor de más (o menos)
+//Cuenta cuantos elementos del JSON tienen pares llave-valor de más (o de menos)
 //Se usa en las comprobaciones personalizadas.
 let contadorMalas = 0;
 let paramSent;
@@ -203,12 +204,11 @@ router.get(
 );
 
 router.get("/batchstepcount/:batchName", batchesController.getBatchStepCount);
-
 router.get("/batchrulesquence/:batchName", batchesController.getBatchRuleSequence);
-
 router.get("/steprulecount/:stepname", stepController.getStepRuleCount);
-
 router.get("/currentwiplotsinplant/:plantName", batchesController.getCurrentWipLotsInPlant);
+router.get("/currentstepsinplant", othersController.getActiveStepsInPlant);
+router.get("/wiplotsinstep", batchesController.getWipLotsInStep);
 
 router.get(
   "/batchrecipeinfo/:batchName",

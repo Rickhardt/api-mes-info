@@ -28,6 +28,7 @@ router.get("/batchrecipe/:batch", othersController.getBatchRecipe);
 router.get("/operator/:badge", othersController.getOperatorName);
 router.get("/locationInformation", othersController.getLocationInformation);
 router.get("/fwusernamebyid", othersController.getFWUserNameByUserId);
+router.get("/fwuserroles", othersController.getFWUserRoles);
 
 router.get("/checkentirexstatus", othersController.getEntireXStatus);
 router.get(

@@ -1111,3 +1111,121 @@ exports.getCurrentWipLotsInPlant = (req, res, next) => {
     });
   }
 };
+
+/**
+ *
+ * Método que busca los lotes en WIP en un paso específico.
+ *
+ * Parámetros de entrada:
+ *  - stepName: Nombre del paso a consultar (obligatorio).
+ * Esta consulta se usa principalmente en el sitio https://fwrulesapi.avxels.com/eng-activities/main-page/ (La versión de React)
+ *
+ * Extraído de MESSALPROD
+ */
+exports.getWipLotsInStep = (req, res, next) => {
+  let responseToSend = {
+    MENSAJE:
+      "Hubo un problema al buscar los roles asignados al usuario.",
+  };
+
+  if(req.query.stepName === undefined && req.query.stepName === null && req.query.stepName === "") {
+    return res.status(422).json({
+      MENSAJE: "Se envío un nombre de planta incorrecto.",
+    });
+  }
+  
+  //Ejecutando consulta en la base de datos
+  try {
+    RepmesTables.credentialResults("MESSALPROD").then((results) => {
+      credentials = results;
+      RepmesTables.connectionString("MESSALPROD").then((results) => {
+        RepmesTables.connectionRepmes(credentials, results)
+          .then((results) => {
+            if (
+              req.query.stepName === "S_PSO_" ||
+              req.query.stepName === "S_PRO_" ||
+              req.query.stepName === "S_ASO_" ||
+              req.query.stepName === "S_ACO_"
+            ) {
+              //Formando la sentencia para número desconocido de valores
+              sql = `WITH PART_NBR_OLD AS
+                     (SELECT A.NAME AS PRODUCTNAME, C.REVISION, F.MAGNITUDE
+                      FROM FW_PROD.FWPRODUCT A
+                      INNER JOIN FW_PROD.FWPRODUCT_N2M B ON B.FROMID = A.SYSID
+                      INNER JOIN FW_PROD.FWPRODUCTVERSION C ON C.SYSID = B.TOID
+                      INNER JOIN FW_PROD.FWPRODUCTVERSION_N2M D ON D.FROMID = C.SYSID
+                      INNER JOIN FW_PROD.FWPRPATTRIBUTEINSTANCE F ON F.SYSID = D.TOID
+                      INNER JOIN FW_PROD.FWPRPATTRIBUTE G ON G.SYSID = F.ATTRCLASS
+                      WHERE D.KEYDATA = 'Product_CrossRef_ID')
+                     SELECT '' AS DUMMY, A.APPID, A.PROCESSINGSTATUS "STATUS", A.COMPONENTQTY, A.PRODUCTNAME,
+                            D.MAGNITUDE AS "OLDPARTTYPE", c.STEPNAME, C.HANDLE, C.LOCATION "LOCATION",
+                            A.PLANNAME "PLANNAME", TO_DATE(SUBSTR(C.TIMEHERESINCE, 1, 15), 'YYYY-MM-DD HH24:MI:SS') "TIMEHERESINCE"
+                     FROM FW_PROD.FWLOT A
+                     INNER JOIN FW_PROD.FWLOT_N2M B ON B.FROMID = A.SYSID
+                     INNER JOIN FW_PROD.FWWIPSTEP C ON C.SYSID = B.TOID
+                     INNER JOIN PART_NBR_OLD D ON D.PRODUCTNAME = A.PRODUCTNAME AND A.PRODUCTREVISION = D.REVISION
+                     WHERE SUBSTR(C.STEPNAME, 1, 6) = :v0 AND A.PROCESSINGSTATUS IN ('Active', 'Hold')`;
+
+              results.getConnection().then((oracleDbConnection) => {
+                oracleDbConnection
+                  .execute(sql, [req.query.stepName])
+                  .then((results) => {
+                    res.status(200).json(results.rows);
+                  })
+                  .catch((error) => {
+                    res.status(422).json({
+                      MENSAJE: error.message,
+                      ERRORES: error,
+                    });
+                  });
+              });
+            } else {
+              //Formando la sentencia para número desconocido de valores
+              sql = `WITH PART_NBR_OLD AS
+                     (SELECT A.NAME AS PRODUCTNAME, C.REVISION, F.MAGNITUDE
+                      FROM FW_PROD.FWPRODUCT A
+                      INNER JOIN FW_PROD.FWPRODUCT_N2M B ON B.FROMID = A.SYSID
+                      INNER JOIN FW_PROD.FWPRODUCTVERSION C ON C.SYSID = B.TOID
+                      INNER JOIN FW_PROD.FWPRODUCTVERSION_N2M D ON D.FROMID = C.SYSID
+                      INNER JOIN FW_PROD.FWPRPATTRIBUTEINSTANCE F ON F.SYSID = D.TOID
+                      INNER JOIN FW_PROD.FWPRPATTRIBUTE G ON G.SYSID = F.ATTRCLASS
+                      WHERE D.KEYDATA = 'Product_CrossRef_ID')
+                     SELECT  '' AS DUMMY, A.APPID, A.PROCESSINGSTATUS "STATUS", A.COMPONENTQTY, A.PRODUCTNAME,
+                            D.MAGNITUDE AS "OLDPARTTYPE", c.STEPNAME, C.HANDLE, C.LOCATION "LOCATION",
+                            A.PLANNAME "PLANNAME", TO_DATE(SUBSTR(C.TIMEHERESINCE, 1, 15), 'YYYY-MM-DD HH24:MI:SS') "TIMEHERESINCE"
+                     FROM FW_PROD.FWLOT A
+                     INNER JOIN FW_PROD.FWLOT_N2M B ON B.FROMID = A.SYSID
+                     INNER JOIN FW_PROD.FWWIPSTEP C ON C.SYSID = B.TOID
+                     INNER JOIN PART_NBR_OLD D ON D.PRODUCTNAME = A.PRODUCTNAME AND A.PRODUCTREVISION = D.REVISION
+                     WHERE C.STEPNAME = :v0 AND A.PROCESSINGSTATUS IN ('Active', 'Hold')`;
+
+              results.getConnection().then((oracleDbConnection) => {
+                oracleDbConnection
+                  .execute(sql, [req.query.stepName])
+                  .then((results) => {
+                    res.status(200).json(results.rows);
+                  })
+                  .catch((error) => {
+                    res.status(422).json({
+                      MENSAJE: error.message,
+                      ERRORES: error,
+                    });
+                  });
+              });
+            }
+          })
+          .catch((error) => {
+            res.status(400).json({
+              MENSAJE: responseToSend,
+              ERRORES: error.message,
+            });
+          });
+      });
+    });
+  } catch (error) {
+    res.status(400).json({
+      MENSAJE: responseToSend,
+      ERRORES: error.message,
+    });
+  }
+};
