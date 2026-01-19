@@ -209,6 +209,7 @@ router.get("/steprulecount/:stepname", stepController.getStepRuleCount);
 router.get("/currentwiplotsinplant/:plantName", batchesController.getCurrentWipLotsInPlant);
 router.get("/currentstepsinplant", othersController.getActiveStepsInPlant);
 router.get("/wiplotsinstep", batchesController.getWipLotsInStep);
+router.get("/handlesforprocessplan", othersController.getHandlesForProcessPlan);
 
 router.get(
   "/batchrecipeinfo/:batchName",

@@ -1039,11 +1039,6 @@ exports.getCurrentWipLotsInPlant = (req, res, next) => {
     });
   }
 
-  let responseToSend = {
-    MENSAJE:
-      "Información actual del lote. Esto es tal cual se ve en el cliente de Factory Works.",
-  };
-
   switch (req.params.plantName) {
     case "ASSY":
       plantToSearch = "S_ASO_";
@@ -1182,7 +1177,7 @@ exports.getWipLotsInStep = (req, res, next) => {
             } else {
               //Formando la sentencia para número desconocido de valores
               sql = `WITH PART_NBR_OLD AS
-                     (SELECT A.NAME AS PRODUCTNAME, C.REVISION, F.MAGNITUDE
+                     (SELECT /*+ MATERIALIZE */ A.NAME AS PRODUCTNAME, C.REVSTATE, C.REVISION, F.MAGNITUDE
                       FROM FW_PROD.FWPRODUCT A
                       INNER JOIN FW_PROD.FWPRODUCT_N2M B ON B.FROMID = A.SYSID
                       INNER JOIN FW_PROD.FWPRODUCTVERSION C ON C.SYSID = B.TOID
@@ -1190,14 +1185,14 @@ exports.getWipLotsInStep = (req, res, next) => {
                       INNER JOIN FW_PROD.FWPRPATTRIBUTEINSTANCE F ON F.SYSID = D.TOID
                       INNER JOIN FW_PROD.FWPRPATTRIBUTE G ON G.SYSID = F.ATTRCLASS
                       WHERE D.KEYDATA = 'Product_CrossRef_ID')
-                     SELECT  '' AS NEWSTEP, A.APPID, A.PROCESSINGSTATUS "STATUS", A.COMPONENTQTY, A.PRODUCTNAME,
+                     SELECT  '' AS NEWSTEP, A.APPID, A.PROCESSINGSTATUS "STATUS", A.COMPONENTQTY, A.PRODUCTNAME, D.REVSTATE,
                             D.MAGNITUDE AS "OLDPARTTYPE", c.STEPNAME, C.HANDLE, C.LOCATION "LOCATION",
                             A.PLANNAME "PLANNAME", TO_DATE(SUBSTR(C.TIMEHERESINCE, 1, 15), 'YYYY-MM-DD HH24:MI:SS') "TIMEHERESINCE"
                      FROM FW_PROD.FWLOT A
                      INNER JOIN FW_PROD.FWLOT_N2M B ON B.FROMID = A.SYSID
                      INNER JOIN FW_PROD.FWWIPSTEP C ON C.SYSID = B.TOID
                      INNER JOIN PART_NBR_OLD D ON D.PRODUCTNAME = A.PRODUCTNAME AND A.PRODUCTREVISION = D.REVISION
-                     WHERE C.STEPNAME = :v0 AND A.PROCESSINGSTATUS IN ('Active', 'Hold')`;
+                     WHERE C.STEPNAME = :v0 AND A.PROCESSINGSTATUS IN ('Active', 'Hold') AND D.REVSTATE IN ('Active', 'Frozen')`;
 
               results.getConnection().then((oracleDbConnection) => {
                 oracleDbConnection

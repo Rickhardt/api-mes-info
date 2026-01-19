@@ -2170,14 +2170,14 @@ exports.getPaProductDimensions = (req, res, next) => {
 exports.getActiveStepsInPlant = (req, res, next) => {
   let responseToSend = {
     MENSAJE:
-      "Hubo un problema al buscar los roles asignados al usuario.",
+      "Hubo un problema al buscar los pasos activos.",
   };
 
-  if(req.query.plantNickName !== undefined && req.query.plantNickName !== null && req.query.plantNickName !== "" && req.query.plantNickName !== "S_PSO_" && req.query.plantNickName !== "S_PRO_" && req.query.plantNickName !== "S_ASO_" && req.query.plantNickName !== "S_ACO_") {
-    return res.status(422).json({
-      MENSAJE: "Se envío un nombre de planta incorrecto.",
-    });
-  }
+  // if(req.query.plantNickName !== undefined && req.query.plantNickName !== null && req.query.plantNickName !== "") {
+  //   return res.status(422).json({
+  //     MENSAJE: "Se envío un nombre de planta incorrecto.",
+  //   });
+  // }
   
   //Ejecutando consulta en la base de datos
   try {
@@ -2211,7 +2211,12 @@ exports.getActiveStepsInPlant = (req, res, next) => {
                     });
                   });
               });
-            } else {
+            } else if (
+              req.query.plantNickName === "S_PSO_" ||
+              req.query.plantNickName === "S_PRO_" ||
+              req.query.plantNickName === "S_ASO_" ||
+              req.query.plantNickName === "S_ACO_"
+            ) {
               const plantNickName = req.query.plantNickName;
 
               //Formando la sentencia para número desconocido de valores
@@ -2224,6 +2229,41 @@ exports.getActiveStepsInPlant = (req, res, next) => {
               results.getConnection().then((oracleDbConnection) => {
                 oracleDbConnection
                   .execute(sql, [plantNickName])
+                  .then((results) => {
+                    res.status(200).json(results.rows);
+                  })
+                  .catch((error) => {
+                    res.status(422).json({
+                      MENSAJE: error.message,
+                      ERRORES: error,
+                    });
+                  });
+              });
+            } else if (
+              req.query.plantNickName.includes(",")
+            ) {
+              //Formando la sentencia para número desconocido de valores
+              sql = `SELECT C.STEPNAME
+                     FROM FW_PROD.FWSTEP A
+                     INNER JOIN FW_PROD.FWSTEP_N2M B ON B.FROMID = A.SYSID
+                     INNER JOIN FW_PROD.FWSTEPVERSION C ON C.SYSID = B.TOID
+                     WHERE SUBSTR(C.STEPNAME, 1, 6) IN (`;
+
+              const plantNickName = req.query.plantNickName.split(",");
+
+              for (let index = 0; index < plantNickName.length; index++) {
+                if (index == 0) {
+                  sql += ":v" + index.toString();
+                } else {
+                  sql += ", :v" + index.toString();
+                }
+              }
+
+              sql += ") AND C.REVSTATE = 'Active'";
+
+              results.getConnection().then((oracleDbConnection) => {
+                oracleDbConnection
+                  .execute(sql, plantNickName)
                   .then((results) => {
                     res.status(200).json(results.rows);
                   })
@@ -2248,6 +2288,132 @@ exports.getActiveStepsInPlant = (req, res, next) => {
     res.status(400).json({
       MENSAJE: responseToSend,
       ERRORES: error.message,
+    });
+  }
+};
+
+/*Retorna todos los handles por los que debe pasar un lote dentro de un Process Plan determinado.
+ * 
+ * Extraído de MESSALPROD
+ */
+exports.getHandlesForProcessPlan = (req, res, next) => {
+  const errors = validationResult(req);
+  sql = "";
+
+  if (!errors.isEmpty()) {
+    return res.json({
+      ERRORES: errors.array(),
+    });
+  }
+
+  //Formando la sentencia para número desconocido de valores
+  sql = `SELECT F.STEPSEQ AS STEP_HANDLE
+         FROM FW_PROD.FWPROCESSPLAN A
+         INNER JOIN FW_PROD.FWPROCESSPLAN_N2M B ON B.FROMID = A.SYSID
+         INNER JOIN FW_PROD.FWPROCESSPLANVERSION C ON C.SYSID = B.TOID
+         INNER JOIN FW_PROD.FWFLATPLAN D ON D.PLANNAME = C.PROCESSPLANNAME AND D.PLANVERSION = C.REVISION
+         INNER JOIN FW_PROD.FWFLATPLAN_N2M E ON E.FROMID = D.SYSID
+         INNER JOIN FW_PROD.FWFLATNODE F ON F.SYSID = E.TOID
+         WHERE C.REVSTATE = 'Active' AND D.REVSTATE = 'Frozen' AND C.PROCESSPLANNAME = :v0
+         ORDER BY E."SEQUENCE" ASC`;
+
+  //Ejecutando consulta en la base de datos
+  try {
+    RepmesTables.credentialResults("MESSALPROD").then((results) => {
+      credentials = results;
+
+      RepmesTables.connectionString("MESSALPROD").then((results) => {
+        RepmesTables.connectionRepmes(credentials, results)
+          .then((results) => {
+            results.getConnection().then((oracleDbConnection) => {
+              oracleDbConnection
+                .execute(sql, [req.query.processPlan])
+                .then((results) => {
+                  res.status(200).json(results.rows);
+                })
+                .catch((error) => {
+                  res.status(422).json({
+                    MENSAJE: error.message,
+                    ERRORES: error,
+                  });
+                });
+            });
+          })
+          .catch((error) => {
+            res.status(422).json({
+              MENSAJE: error.message,
+              ERRORES: error.array(),
+            });
+          });
+      });
+    });
+  } catch (error) {
+    res.status(400).json({
+      MENSAJE: error.message,
+      ERRORES: error.array(),
+    });
+  }
+};
+
+/*Retorna todos los handles disponibles para Process Plan activos en la planta de Tantalio (Sin incluir Conformal).
+ * 
+ * Extraído de MESSALPROD
+ */
+exports.getHandlesForProcessPlan = (req, res, next) => {
+  const errors = validationResult(req);
+  sql = "";
+
+  if (!errors.isEmpty()) {
+    return res.json({
+      ERRORES: errors.array(),
+    });
+  }
+
+  //Formando la sentencia para número desconocido de valores
+  sql = `SELECT F.STEPSEQ AS STEP_HANDLE
+         FROM FW_PROD.FWPROCESSPLAN A
+         INNER JOIN FW_PROD.FWPROCESSPLAN_N2M B ON B.FROMID = A.SYSID
+         INNER JOIN FW_PROD.FWPROCESSPLANVERSION C ON C.SYSID = B.TOID
+         INNER JOIN FW_PROD.FWFLATPLAN D ON D.PLANNAME = C.PROCESSPLANNAME AND D.PLANVERSION = C.REVISION
+         INNER JOIN FW_PROD.FWFLATPLAN_N2M E ON E.FROMID = D.SYSID
+         INNER JOIN FW_PROD.FWFLATNODE F ON F.SYSID = E.TOID
+         WHERE C.REVSTATE = 'Active' AND D.REVSTATE = 'Frozen'
+         ORDER BY E."SEQUENCE" ASC`;
+
+  //Ejecutando consulta en la base de datos
+  try {
+    RepmesTables.credentialResults("MESSALPROD").then((results) => {
+      credentials = results;
+
+      RepmesTables.connectionString("MESSALPROD").then((results) => {
+        RepmesTables.connectionRepmes(credentials, results)
+          .then((results) => {
+            results.getConnection().then((oracleDbConnection) => {
+              oracleDbConnection
+                .execute(sql, [req.query.processPlan])
+                .then((results) => {
+                  res.status(200).json(results.rows);
+                })
+                .catch((error) => {
+                  res.status(422).json({
+                    MENSAJE: error.message,
+                    ERRORES: error,
+                  });
+                });
+            });
+          })
+          .catch((error) => {
+            res.status(422).json({
+              MENSAJE: error.message,
+              ERRORES: error.array(),
+            });
+          });
+      });
+    });
+  } catch (error) {
+    res.status(400).json({
+      MENSAJE: error.message,
+      ERRORES: error.array(),
     });
   }
 };
