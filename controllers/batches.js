@@ -1117,7 +1117,7 @@ exports.getCurrentWipLotsInPlant = (req, res, next) => {
  *
  * Extraído de MESSALPROD
  */
-exports.getWipLotsInStep = (req, res, next) => {
+exports.getWipLotsInStep = (req, res, next) => 
   let responseToSend = {
     MENSAJE:
       "Hubo un problema al buscar los roles asignados al usuario.",
@@ -1185,7 +1185,7 @@ exports.getWipLotsInStep = (req, res, next) => {
                       INNER JOIN FW_PROD.FWPRPATTRIBUTEINSTANCE F ON F.SYSID = D.TOID
                       INNER JOIN FW_PROD.FWPRPATTRIBUTE G ON G.SYSID = F.ATTRCLASS
                       WHERE D.KEYDATA = 'Product_CrossRef_ID')
-                     SELECT  '' AS NEWSTEP, A.APPID, A.PROCESSINGSTATUS "STATUS", A.COMPONENTQTY, A.PRODUCTNAME, D.REVSTATE,
+                     SELECT  '' AS NEWHANDLE, A.APPID, A.PROCESSINGSTATUS "STATUS", A.COMPONENTQTY, A.PRODUCTNAME, D.REVSTATE,
                             D.MAGNITUDE AS "OLDPARTTYPE", c.STEPNAME, C.HANDLE, C.LOCATION "LOCATION",
                             A.PLANNAME "PLANNAME", TO_DATE(SUBSTR(C.TIMEHERESINCE, 1, 15), 'YYYY-MM-DD HH24:MI:SS') "TIMEHERESINCE"
                      FROM FW_PROD.FWLOT A
