@@ -1117,7 +1117,7 @@ exports.getCurrentWipLotsInPlant = (req, res, next) => {
  *
  * Extraído de MESSALPROD
  */
-exports.getWipLotsInStep = (req, res, next) => 
+exports.getWipLotsInStep = (req, res, next) => {
   let responseToSend = {
     MENSAJE:
       "Hubo un problema al buscar los roles asignados al usuario.",
