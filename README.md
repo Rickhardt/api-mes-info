@@ -221,3 +221,11 @@ It goes without saying that this method does not have a limit of how many units 
 
 # Changes done on 12/11/2025
 - Messed up on the name of a column in method `getCurrentWipLotsInPlant`. I wrote DUMMY when it was NEWSTEP.
+
+
+# Changes done on 04/21/2026
+- Improved the security of the session JWT mechanism:
+    - `generatesessionjwt` now sets the token as an `HttpOnly` and `Secure` cookie (`sessionId`) instead of returning it in plain text on the response body. The response body now only returns `{ "MESSAGE": "OK" }`. This prevents client-side JavaScript from accessing the token directly, reducing exposure to XSS attacks.
+    - Updated the CORS `origin` from the wildcard `"*"` to a regex that matches any subdomain under `avxels.com` (`/^https:\/\/.*\.avxels\.com$/`). This was necessary because browsers reject credentialed requests (i.e. those that include cookies) when the server allows any origin.
+    - Added a new method `clearsessionjwt` on the _others_ route. This is a POST method that requires no body; it instructs the browser to expire and delete the `sessionId` cookie immediately by responding with `Set-Cookie: sessionId=; Max-Age=0`. This should be called by client applications when a user logs out.
+    - Modified `verifyjwt` to read the token from the `sessionId` cookie instead of the request body. Because no body is needed, the method was also changed from POST to GET. It returns 401 if no cookie is present or if the token is expired/invalid.

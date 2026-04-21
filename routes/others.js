@@ -107,7 +107,7 @@ router.post(
   othersController.clearsessionjwt
 );
 
-router.post(
+router.get(
   "/verifyjwt",
   othersController.verifyjwt
 );

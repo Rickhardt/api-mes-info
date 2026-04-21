@@ -1580,11 +1580,15 @@ exports.clearsessionjwt = (req, res, next) => {
  */
 exports.verifyjwt = (req, res, next) => {
   try {
+    const token = req.cookies.sessionId;
+
+    if (!token) {
+      return res.status(401).json({ ERRORES: "No session cookie found." });
+    }
 
     const privateKey = new TextEncoder().encode(process.env.JWTSECRET);
 
-    jwt.jwtVerify(req.body[0].Token, privateKey).then((results, error) => {
-      console.log(results);
+    jwt.jwtVerify(token, privateKey).then((results) => {
       res.status(200).json({
         "UserID": results.payload.UserID,
         "UserName": results.payload.UserName,
@@ -1592,7 +1596,7 @@ exports.verifyjwt = (req, res, next) => {
         "UserGroups": results.payload.UserGroups
       });
     }).catch((err) => {
-      res.status(400).json({
+      res.status(401).json({
         ERRORES: err.message,
       });
     });
