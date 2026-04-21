@@ -1562,6 +1562,19 @@ exports.generatesessionjwt = (req, res, next) => {
 };
 
 /**
+ * Elimina la cookie de sesión del cliente.
+ */
+exports.clearsessionjwt = (req, res, next) => {
+  res.cookie("sessionId", "", {
+    httpOnly: true,
+    secure: true,
+    maxAge: 0,
+    sameSite: 'strict'
+  });
+  res.status(200).json({ MESSAGE: "OK" });
+};
+
+/**
  * Verifica la validez del JWT (Si no se ha alcanzado el tiempo expiración; si fue generado por esta API)
  * @returns Los valores necesarios para reautenticar a un usuario en una aplicación.
  */

@@ -103,6 +103,11 @@ router.post(
 );
 
 router.post(
+  "/clearsessionjwt",
+  othersController.clearsessionjwt
+);
+
+router.post(
   "/verifyjwt",
   othersController.verifyjwt
 );
