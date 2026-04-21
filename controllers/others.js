@@ -1542,14 +1542,14 @@ exports.generatesessionjwt = (req, res, next) => {
     .setExpirationTime(process.env.JWTEXPIRYTIME.toString() + 's')
     .sign(privateKey).then((token) => {
       res.cookie("sessionId", token, {
-        httpOnly: false,
-        secure: false,
+        httpOnly: true,
+        secure: true,
         maxAge: process.env.EXPIRYBASETIME * process.env.EXPIRYTIMEMULTIPLIER,
-        sameSite: 'lax'
+        sameSite: 'strict'
       });
 
       res.status(200).json({
-        "MESSAGE": token
+        "MESSAGE": "OK"
       });
     }).catch((err) => {
       res.status(400).json({

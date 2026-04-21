@@ -27,7 +27,7 @@ if(process.env.NODE_ENV === "Production") {
 }
 
 const app = express();
-app.use(cors({ credentials: true, origin: "*", methods: 'GET,PUT,POST,PATCH', allowedHeaders: "Content-Type, Authorization" }));
+app.use(cors({ credentials: true, origin: /^https:\/\/.*\.avxels\.com$/, methods: 'GET,PUT,POST,PATCH', allowedHeaders: "Content-Type, Authorization" }));
 app.use(cookieParser());
 const accessLogStream = fs.createWriteStream(
   path.join(__dirname, "access.log"),
