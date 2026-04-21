@@ -223,6 +223,12 @@ It goes without saying that this method does not have a limit of how many units 
 - Messed up on the name of a column in method `getCurrentWipLotsInPlant`. I wrote DUMMY when it was NEWSTEP.
 
 
+# Changes done on 04/21/2026 BIS
+- Moved the CORS allowed origin patterns from hardcoded regex literals to environment variables (`CORS_ALLOWED_ORIGIN_DEV` and `CORS_ALLOWED_ORIGIN_PROD`). These should be stored as plain regex pattern strings (without surrounding slashes) in the env files, for example:
+    - `CORS_ALLOWED_ORIGIN_DEV=^http:\/\/localhost(:\d+)?$`
+    - `CORS_ALLOWED_ORIGIN_PROD=^https:\/\/.*\.avxels\.com$`
+
+
 # Changes done on 04/21/2026
 - Improved the security of the session JWT mechanism:
     - `generatesessionjwt` now sets the token as an `HttpOnly` and `Secure` cookie (`sessionId`) instead of returning it in plain text on the response body. The response body now only returns `{ "MESSAGE": "OK" }`. This prevents client-side JavaScript from accessing the token directly, reducing exposure to XSS attacks.

@@ -27,7 +27,21 @@ if(process.env.NODE_ENV === "Production") {
 }
 
 const app = express();
-app.use(cors({ credentials: true, origin: /^https:\/\/.*\.avxels\.com$/, methods: 'GET,PUT,POST,PATCH', allowedHeaders: "Content-Type, Authorization" }));
+const allowedOriginDev = new RegExp(process.env.CORS_ALLOWED_ORIGIN_DEV);
+const allowedOriginProd = new RegExp(process.env.CORS_ALLOWED_ORIGIN_PROD);
+
+app.use(cors({
+  credentials: true,
+  origin: (origin, callback) => {
+    if (!origin || allowedOriginProd.test(origin) || allowedOriginDev.test(origin)) {
+      callback(null, true);
+    } else {
+      callback(new Error('Not allowed by CORS'));
+    }
+  },
+  methods: 'GET,PUT,POST,PATCH',
+  allowedHeaders: "Content-Type, Authorization"
+}));
 app.use(cookieParser());
 const accessLogStream = fs.createWriteStream(
   path.join(__dirname, "access.log"),
