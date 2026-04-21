@@ -1062,12 +1062,27 @@ exports.getCurrentWipLotsInPlant = (req, res, next) => {
   }
 
   //Formando la sentencia para número desconocido de valores
-  sql = `SELECT A.APPID, A.PROCESSINGSTATUS, A.COMPONENTQTY, C.STEPNAME, C.HANDLE
+  sql = `WITH
+             PART_NBR_OLD
+             AS
+                 (SELECT
+                    A.NAME AS PRODUCTNAME, C.REVISION, F.MAGNITUDE, C.REVSTATE
+                  FROM FW_PROD.FWPRODUCT  A
+                         INNER JOIN FW_PROD.FWPRODUCT_N2M B ON B.FROMID = A.SYSID
+                         INNER JOIN FW_PROD.FWPRODUCTVERSION C ON C.SYSID = B.TOID
+                         INNER JOIN FW_PROD.FWPRODUCTVERSION_N2M D
+                             ON D.FROMID = C.SYSID
+                         INNER JOIN FW_PROD.FWPRPATTRIBUTEINSTANCE F
+                             ON F.SYSID = D.TOID
+                         INNER JOIN FW_PROD.FWPRPATTRIBUTE G ON G.SYSID = F.ATTRCLASS
+                   WHERE D.KEYDATA = 'Product_CrossRef_ID')
+         SELECT A.APPID, D.MAGNITUDE AS OLD_PART_NBR, A.PROCESSINGSTATUS, A.COMPONENTQTY, C.STEPNAME, C.HANDLE
          FROM FW_PROD.FWLOT A
          INNER JOIN FW_PROD.FWLOT_N2M B ON B.FROMID = A.SYSID
          INNER JOIN FW_PROD.FWWIPSTEP C ON C.SYSID = B.TOID
+         INNER JOIN PART_NBR_OLD D ON D.PRODUCTNAME = A.PRODUCTNAME AND D.REVISION = A.PRODUCTREVISION
          WHERE A.PROCESSINGSTATUS IN ('Active', 'Hold') AND REGEXP_LIKE(C.STEPNAME, :v1) AND
-	             TO_DATE(SUBSTR(C.TIMEHERESINCE, 1, 15), 'YYYY-MM-DD HH24:MI:SS') >= ADD_MONTHS(CURRENT_DATE, -12)`;
+               TO_DATE(SUBSTR(C.TIMEHERESINCE, 1, 15), 'YYYY-MM-DD HH24:MI:SS') >= ADD_MONTHS(CURRENT_DATE, -12)`;
 
   //Ejecutando consulta en la base de datos
   try {
