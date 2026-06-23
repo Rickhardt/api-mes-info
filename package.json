@@ -1,6 +1,6 @@
 {
   "name": "api-mes-info",
-  "version": "1.3.0",
+  "version": "2.0.0",
   "description": "API that extracts information from MES.",
   "main": "index.js",
   "scripts": {
@@ -11,26 +11,25 @@
   "author": "Ricardo Meléndez",
   "license": "ISC",
   "dependencies": {
-    "body-parser": "^1.20.1",
-    "bootstrap": "^5.2.3",
+    "body-parser": "^2.3.0",
+    "bootstrap": "^5.3.8",
     "cookie-parser": "^1.4.7",
     "cors": "^2.8.5",
     "dotenv": "^16.4.5",
-    "easy-soap-request": "^5.6.1",
-    "ejs": "^3.1.8",
-    "express": "^4.18.2",
-    "express-validator": "^6.14.2",
-    "fast-xml-parser": "^4.5.0",
-    "helmet": "^6.0.1",
-    "jose": "^5.10.0",
+    "easy-soap-request": "^5.18.0",
+    "ejs": "^6.0.1",
+    "express": "^5.2.1",
+    "express-validator": "^7.3.2",
+    "fast-xml-parser": "^5.9.3",
+    "helmet": "^8.2.0",
+    "jose": "^6.2.3",
     "morgan": "^1.10.0",
-    "mysql2": "^2.3.3",
-    "node-oracledb": "^1.0.2",
-    "nodemailer": "^7.0.3",
-    "oracledb": "^5.5.0",
-    "sequelize": "^6.26.0"
+    "mysql2": "^3.22.5",
+    "nodemailer": "^9.0.1",
+    "reflect-metadata": "^0.2.2",
+    "typeorm": "^1.0.0"
   },
   "devDependencies": {
-    "nodemon": "^2.0.20"
+    "nodemon": "^3.1.14"
   }
 }

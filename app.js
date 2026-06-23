@@ -27,13 +27,13 @@ if(process.env.NODE_ENV === "Production") {
 }
 
 const app = express();
-const allowedOriginDev = new RegExp(process.env.CORS_ALLOWED_ORIGIN_DEV);
-const allowedOriginProd = new RegExp(process.env.CORS_ALLOWED_ORIGIN_PROD);
+const allowedOrigin = new RegExp(process.env.CORSORIGIN);
+// const allowedOriginProd = new RegExp(process.env.CORS_ALLOWED_ORIGIN_PROD);
 
 app.use(cors({
   credentials: true,
   origin: (origin, callback) => {
-    if (!origin || allowedOriginProd.test(origin) || allowedOriginDev.test(origin)) {
+    if (!origin || allowedOrigin.test(origin) || allowedOrigin.test(origin)) {
       callback(null, true);
     } else {
       callback(new Error('Not allowed by CORS'));
