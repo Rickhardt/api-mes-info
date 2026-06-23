@@ -1544,7 +1544,7 @@ exports.generatesessionjwt = (req, res, next) => {
       res.cookie("sessionId", token, {
         httpOnly: true,
         secure: true,
-        maxAge: process.env.EXPIRYBASETIME * process.env.EXPIRYTIMEMULTIPLIER,
+        expiredIn: process.env.EXPIRYBASETIME * 60 * 60,
         sameSite: 'strict'
       });
 

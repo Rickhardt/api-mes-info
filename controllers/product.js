@@ -205,3 +205,81 @@ exports.getProcessPlans = (req, res, next) => {
     });
   }
 };
+
+//Retornar los productos activos dependiento del tipo del producto que se ha seleccionado. Por ejemplo, RA
+exports.getCurrentActiveProducts = (req, res, next) => {
+  const errors = validationResult(req);
+  sql = "";
+
+  if (!errors.isEmpty()) {
+    return res.json({
+      ERRORES: errors.array(),
+    });
+  }
+
+  let responseToSend = {
+    MENSAJE: "Productos Activos.",
+  };
+
+  product = [];
+
+  //Formando la sentencia para número desconocido de valores
+  sql = `SELECT PART_TYPE AS PRODUCTNAME, PART_TYPE AS PRODUCTLABEL
+         FROM CENTRAL_DATA.PRODUCT_DESIGNS
+         WHERE MAIN_DESIGN = 'Y' AND `;
+
+  const productType = req.query.productType;
+
+  switch (productType) {
+    case 'PA':
+      sql += `REGEXP_LIKE(PART_TYPE, '^[TN]\\w\\w\\d\\d\\d\\w{9}')`;
+      break;
+    case 'RA':
+      sql += `REGEXP_LIKE(PART_TYPE, '^[RS]\\w\\w\\d\\d\\d\\w{9}')`;
+      break;
+    case 'TA':
+      sql += `REGEXP_LIKE(PART_TYPE, '^[TA]\\w\\w\\d\\d\\d\\w{9}')`;
+      break;
+    default:
+      sql += `REGEXP_LIKE(PART_TYPE, '^[TA]\\w\\w\\d\\d\\d\\w{9}')`;
+      break;
+  }
+
+  //Ejecutando consulta en la base de datos
+  try {
+    RepmesTables.credentialResults("MESSALPROD").then((results) => {
+      credentials = results;
+
+      RepmesTables.connectionString("MESSALPROD").then((results) => {
+        RepmesTables.connectionRepmes(credentials, results)
+          .then((results) => {
+            results.getConnection().then((oracleDbConnection) => {
+              oracleDbConnection
+                .execute(sql, product)
+                .then((results) => {
+                  results.rows.push(responseToSend);
+                  res.status(200).json(results.rows);
+                })
+                .catch((error) => {
+                  res.status(422).json({
+                    MENSAJE: error.message,
+                    ERRORES: error,
+                  });
+                });
+            });
+          })
+          .catch((error) => {
+            res.status(422).json({
+              MENSAJE: error.message,
+              ERRORES: error.array(),
+            });
+          });
+      });
+    });
+  } catch (error) {
+    res.status(400).json({
+      MENSAJE: error.message,
+      ERRORES: error.array(),
+    });
+  }
+};

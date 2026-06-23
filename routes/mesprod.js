@@ -210,11 +210,13 @@ router.get("/currentwiplotsinplant/:plantName", batchesController.getCurrentWipL
 router.get("/currentstepsinplant", othersController.getActiveStepsInPlant);
 router.get("/wiplotsinstep", batchesController.getWipLotsInStep);
 router.get("/handlesforprocessplan", othersController.getHandlesForProcessPlan);
+router.get("/currentactiveproducts", productController.getCurrentActiveProducts);
 
 router.get(
   "/batchrecipeinfo/:batchName",
   batchesController.getBatchRecipeInfo
 );
+
 
 /****************************************************************************************************/
 
