@@ -15,7 +15,6 @@
     "bootstrap": "^5.3.8",
     "cookie-parser": "^1.4.7",
     "cors": "^2.8.5",
-    "dotenv": "^17.4.2",
     "easy-soap-request": "^5.18.0",
     "ejs": "^6.0.1",
     "express": "^5.2.1",

@@ -8,11 +8,9 @@ const cors = require("cors");
 //third-party packages
 const express = require("express");
 const bodyParser = require("body-parser");
-const urlencoded = require("body-parser");
 const helmet = require("helmet");
 const morgan = require("morgan");
 const fs = require("fs");
-const dotEnv = require('dotenv').config();
 const cookieParser = require('cookie-parser');
 
 //Custom references
@@ -41,7 +39,7 @@ const allowedOrigin = new RegExp(corsOrigin);
 app.use(cors({
   credentials: true,
   origin: (origin: string, callback: any) => {
-    if (!origin || allowedOrigin.test(origin) || allowedOrigin.test(origin)) {
+    if (!origin || allowedOrigin.test(origin)) {
       callback(null, true);
     } else {
       callback(new Error('Not allowed by CORS'));
@@ -81,7 +79,7 @@ app.use(morgan("combined", { stream: accessLogStream }));
 
 // app.use(bodyParser.json());
 app.use(bodyParser.json({limit: '4gb'}))
-app.use(urlencoded({ limit: '4gb',extended: true }));
+app.use(bodyParser.urlencoded({ limit: '4gb', extended: true }));
 
 app.use((req, res, next) => {
   next();
@@ -89,8 +87,6 @@ app.use((req, res, next) => {
 
 app.use("/repmes", repmesRoutes);
 app.use("/mes", mesRoutes);
-app.use(otherRoutes);
-app.use(otherRoutes);
 app.use(otherRoutes);
 app.use(errorController.get404);
 
