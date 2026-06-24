@@ -21,9 +21,9 @@ const errorController = require("./controllers/404");
 let privateKey = null;
 let certificate = null;
 
-if(process.env.NODE_ENV === "Production") {
-  privateKey = fs.readFileSync(__dirname + process.env.APICERTIFICATEKEY, "utf8");
-  certificate = fs.readFileSync(__dirname + process.env.APICERTIFICATE, "utf8");
+if (process.env.NODE_ENV === 'production') {
+  privateKey  = fs.readFileSync(process.env.APICERTIFICATEKEY, 'utf8');
+  certificate = fs.readFileSync(process.env.APICERTIFICATE, 'utf8');
 }
 
 const app = express();
@@ -86,7 +86,7 @@ app.use(otherRoutes);
 app.use(otherRoutes);
 app.use(errorController.get404);
 
-if(process.env.NODE_ENV === "Production") {
+if (process.env.NODE_ENV === 'production') {
   https.createServer({ key: privateKey, cert: certificate }, app).listen(2000);
 } else {
   app.listen(2000);
