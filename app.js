@@ -9,7 +9,6 @@ const bodyParser = require("body-parser");
 const helmet = require("helmet");
 const morgan = require("morgan");
 const fs = require("fs");
-const dotEnv = require('dotenv').config();
 const cookieParser = require('cookie-parser');
 
 //Custom references

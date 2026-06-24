@@ -5,8 +5,8 @@
   "main": "index.js",
   "scripts": {
     "test": "echo \"Error: no test specified\" && exit 1",
-    "start": "node --env-file=production.env app.js",
-    "start-dev-server": "nodemon --env-file=development.env app.js"
+    "start": "node --env-file=production.env app.ts",
+    "start-dev-server": "nodemon --env-file=development.env app.ts"
   },
   "author": "Ricardo Meléndez",
   "license": "ISC",
