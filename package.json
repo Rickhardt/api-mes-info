@@ -29,7 +29,10 @@
     "typeorm": "^1.0.0"
   },
   "devDependencies": {
+    "@types/cookie-parser": "^1.4.10",
+    "@types/cors": "^2.8.19",
     "@types/express": "^5.0.6",
+    "@types/morgan": "^1.9.10",
     "@types/node": "^26.0.0",
     "nodemon": "^3.1.14",
     "typescript": "^6.0.3"

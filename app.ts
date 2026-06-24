@@ -1,28 +1,29 @@
-// path will be required below
-
 //Native Nodejs modules
-const path = require("path");
-const https = require("https");
-const cors = require("cors");
+import path from "path";
+import https from "https";
 
 //third-party packages
-const express = require("express");
-const bodyParser = require("body-parser");
-const helmet = require("helmet");
-const morgan = require("morgan");
-const fs = require("fs");
-const cookieParser = require('cookie-parser');
+import express from "express";
+import cors from "cors";
+import bodyParser from "body-parser";
+import helmet from "helmet";
+import morgan from "morgan";
+import fs from "fs";
+import cookieParser from "cookie-parser";
 
 //Custom references
-const repmesRoutes = require("./routes/repmes");
-const mesRoutes = require("./routes/mesprod");
-const otherRoutes = require("./routes/others");
-const errorController = require("./controllers/404");
+import repmesRoutes from "./routes/repmes";
+import mesRoutes from "./routes/mesprod";
+import otherRoutes from "./routes/others";
+import * as errorController from "./controllers/404";
 
-let privateKey = null;
-let certificate = null;
+let privateKey: string | null = null;
+let certificate: string | null = null;
 
 if (process.env.NODE_ENV === 'production') {
+  if (!process.env.APICERTIFICATEKEY || !process.env.APICERTIFICATE) {
+    throw new Error("APICERTIFICATEKEY and APICERTIFICATE environment variables are required in production");
+  }
   privateKey  = fs.readFileSync(process.env.APICERTIFICATEKEY, 'utf8');
   certificate = fs.readFileSync(process.env.APICERTIFICATE, 'utf8');
 }
@@ -34,11 +35,10 @@ if (!corsOrigin) {
   throw new Error("CORSORIGIN environment variable is required");
 }
 const allowedOrigin = new RegExp(corsOrigin);
-// const allowedOriginProd = new RegExp(process.env.CORS_ALLOWED_ORIGIN_PROD);
 
 app.use(cors({
   credentials: true,
-  origin: (origin: string, callback: any) => {
+  origin: (origin: string | undefined, callback: any) => {
     if (!origin || allowedOrigin.test(origin)) {
       callback(null, true);
     } else {
@@ -77,7 +77,6 @@ app.use("/img", express.static(path.join(__dirname, "img")));
 app.use(helmet());
 app.use(morgan("combined", { stream: accessLogStream }));
 
-// app.use(bodyParser.json());
 app.use(bodyParser.json({limit: '4gb'}))
 app.use(bodyParser.urlencoded({ limit: '4gb', extended: true }));
 
@@ -91,8 +90,10 @@ app.use(otherRoutes);
 app.use(errorController.get404);
 
 if (process.env.NODE_ENV === 'production') {
-  // Use https.createServer when providing TLS options (key/cert)
-  https.createServer({ key: privateKey, cert: certificate } as any, app).listen(2000);
+  if (!privateKey || !certificate) {
+    throw new Error("TLS key/certificate were not loaded");
+  }
+  https.createServer({ key: privateKey, cert: certificate }, app).listen(2000);
 } else {
   app.listen(2000);
 }
