@@ -6,7 +6,7 @@
   "scripts": {
     "test": "echo \"Error: no test specified\" && exit 1",
     "start": "node --env-file=production.env app.ts",
-    "start-dev-server": "nodemon --env-file=development.env app.ts"
+    "start-dev-server": "nodemon --env-file=development.env --exec tsx app.ts"
   },
   "author": "Ricardo Meléndez",
   "license": "ISC",
@@ -35,6 +35,7 @@
     "@types/morgan": "^1.9.10",
     "@types/node": "^26.0.0",
     "nodemon": "^3.1.14",
+    "tsx": "^4.22.4",
     "typescript": "^6.0.3"
   }
 }
