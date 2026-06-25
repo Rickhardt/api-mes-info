@@ -1,13 +1,13 @@
 //third-party packages
-const express = require("express");
-const { body } = require("express-validator");
+import express from "express";
+import { body } from "express-validator";
 
 //Custom references
-const batchesController = require("../controllers/batches");
-const productController = require("../controllers/product");
-const equipmentController = require("../controllers/equipment");
-const stepController = require("../controllers/step");
-const othersController = require("../controllers/others");
+import batchesController from "../controllers/batches";
+import productController from "../controllers/product";
+import equipmentController from "../controllers/equipment";
+import stepController from "../controllers/step";
+import othersController from "../controllers/others";
 
 const router = express.Router();
 
@@ -26,7 +26,7 @@ router.get(
       .custom((body, { req }) => {
         let tantalumLotNameRegEx = /[AJPRWXYZ]\d\d[KNM]\w\w\w\w$|\d{10}$/g;
         let textMatchesRegEx;
-        paramSent = req.params.batchName;
+        paramSent = req.params?.batchName;
 
         textMatchesRegEx = paramSent.match(tantalumLotNameRegEx);
 
@@ -274,4 +274,4 @@ router.post(
   batchesController.getBatchActualPosition
 );
 
-module.exports = router;
+export default module.exports = router;

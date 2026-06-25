@@ -1,16 +1,16 @@
 //third-party packages
-const oracledb = require("oracledb");
-const { QueryTypes, where, Op } = require('sequelize');
+import oracledb from "oracledb";
+import { Kysely, MysqlDialect } from 'kysely'
 
 oracledb.outFormat = oracledb.OUT_FORMAT_OBJECT;
 
 //Custom references
-const Credentials = require("../models/credentials-table.js");
-const OracleDBConnections = require("../models/oracle-connections.js");
-const ActivityPortalValidUsers = require("../models/activityportal-valid-users.js");
-const PressingDimensionsParameters = require("../models/pressing_dimensions_parameters.js");
-const AppUpdateLogModel = require("../models/app_update_log.js");
-const NotificationsDBModel = require("../models/notifications-db.js");
+import Credentials from "../models/credentials-table.js";
+import OracleDBConnections from "../models/oracle-connections.js";
+import ActivityPortalValidUsers from "../models/activityportal-valid-users.js";
+import PressingDimensionsParameters from "../models/pressing_dimensions_parameters.js";
+import AppUpdateLogModel from "../models/app_update_log.js";
+import NotificationsDBModel from "../models/notifications-db.js";
 const ActivityPortalUsers = ActivityPortalValidUsers.ActivityPortalValidUsers;
 const pressTols = PressingDimensionsParameters.PressingDimensionsParameters
 const appUpdateLog = AppUpdateLogModel.AppUpdateLogModel;
