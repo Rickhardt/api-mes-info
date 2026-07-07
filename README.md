@@ -1,237 +1,263 @@
-# Application Programming Interface (API) for querying data from ME system.
+# API-MES-INFO
 
-The purpose of this API is to avoid developers from directly interacting with the MES database. One of the objetives is that developers not used with the MES database structure avoid brute force a extraction of data, thus minimizing the occurence of dangerous queries that could potentially stop the service (and, in turn, affecting production processes).
+> **Version 0.5 — work in progress.** This project is being actively polished. There are still some serious issues that need correcting, so treat the current state as a snapshot rather than a finished, production-hardened release.
+>
+> As strange as it sounds, it was decided to continue development toward version 1.0 in **TypeScript**. The migration (and the Node.js version bump that goes with it) lives on the **`migration-to-TS-and-updating-nodejs-version`** branch, which is where that work is being kept.
 
-The API is split in two "routes" or ways to access MES data, in the form of two seperate files:
-- repmes.js
-- mesprod.js
+- A read-oriented REST API that sits between developers and the Manufacturing Execution System (MES) databases. The goal is that applications consume this API instead of querying the MES databases directly.
 
-Each one handles similar requests but the database accessed is different; for example repmes.js access the REPSALPROD database. 
+## Overview
 
-Currently (04/12/2022) this API can handle request for information about:
-- Batches,
-- Products,
-- Process Plans, and
-- Machines.
+The purpose of this API is to stop developers from interacting directly with the MES databases. Developers who are not familiar with the MES schema tend to brute-force their data extraction, which increases the chance of dangerous queries that could stall the service and, in turn, affect production processes. This API centralizes those queries behind a small, controlled surface so that data can be pulled safely and consistently.
 
-Methods added on 05/01/2023:
-- Buffers
+At the time of writing, the API can answer requests for information about **batches, products, process plans, machines/equipment, and buffers**, plus a set of miscellaneous utilities (reject codes, EntireX status, session tokens, mail notifications, and tolerance updates).
 
-this was done taking into account was is often requested from users (for example, for batches new part type and old part type are always requested in a query); some took into account that the information is not so simple to extract from the database and could be of great use (for example, the attributes of equipments). More request could be added if it seems worthy, but queries that are used for specific applications and seem to be of no use for the general public (i.e. that are only used in one and one application only and other users see them as meaningless) must be done by each developer individually.
+## Tech stack
 
-## General information about the API
+- **Node.js + TypeScript** (migration from JavaScript in progress).
+- **Express 5** as the web framework.
+- **oracledb** for the Oracle MES databases (`REPSALPROD`, `MESSALPROD`).
+- **Kysely + mysql2** for the MySQL databases (credentials, connection strings, notifications, custom values).
+- **Helmet**, **CORS**, and **cookie-parser** for hardening and session handling.
+- **jose** for JSON Web Token generation and validation.
+- **morgan** for access logging, **EJS** for the built-in documentation/landing pages.
+- **HTTPS** (TLS) enabled in production via a certificate and key supplied through environment variables.
 
-This API currently can only handle GET request. POST, PUT, PATCH or DELETE request should not be, for any circumstance, be used by developers, if a need like this arises, all request will be log to track any and all interactions in case a problem occurs; also, request like should be done by developers with proper clearence.
+## Architecture
 
-The requests must have a body that is a JSON object, no other type of data will be accepted. If necessary, url-encoded variables could be accepted if the need arises. There's a logic to check if the JSON sent in the request has the correct form, this was properly explained to Rolando Aguinada acting as developer manager, and he should have inform the developer team.
+The API exposes MES data through routes that map to the underlying databases:
 
-All responses are a JSON object, this includes error messages. Also, the proper status code is sent. A message is sent at the end of the response telling what type of information is returned
+| Route      | Backing database | Purpose                                                                 |
+| ---------- | ---------------- | ----------------------------------------------------------------------- |
+| `/repmes`  | `REPSALPROD`     | Historical / reporting data. Preferred for anything not needing real time. |
+| `/mes`     | `MESSALPROD`     | Real-time data, mirroring what is shown in the Factory Works client.    |
+| *(root)*   | Mixed            | The "others" route: buffers, JWT, mail, EntireX checks, tolerance updates. |
 
-## Methods type. Types of information that can be returned
+Because most applications do **not** need real-time data, requests against `REPSALPROD` (the `/repmes` route) are strongly encouraged over the real-time `/mes` route.
+
+Each request runs two lookups before the main query executes: one to fetch the credentials for the target database (REPSALPROD vs. MESSALPROD) and one to fetch the connection string. Both values live in a MySQL table rather than in code, which lets connection details change without redeploying.
+
+## General usage
+
+- The API currently serves **GET** requests for reads. `POST`, `PUT` and `PATCH` are reserved for the small number of write/utility endpoints (buffers, tolerances, JWT, mail); all requests are logged so any interaction can be traced.
+- Request bodies, when required, must be **JSON**. URL-encoded values are used where the search value is encoded directly in the path (for example `.../rejectcode/S_ASO_Weld`).
+- All responses are JSON, including error messages, and carry the appropriate HTTP status code.
+- A landing page is served at the root that documents, for developers, what the API does and how to call it.
+
+## Running the project
+
+Two environment files (not committed, for security) drive the two modes:
+
+```bash
+# Development: tsx + nodemon, watches for changes, uses development.env
+npm run start-dev-server
+
+# Production: runs with node and production.env over HTTPS on port 2000
+npm start
+```
+
+Key environment variables:
+
+| Variable | Used for |
+| --- | --- |
+| `NODE_ENV` | Selects dev vs. production behaviour (TLS, env files). |
+| `CORSORIGIN` | Regex string for the allowed CORS origin(s). |
+| `APICERTIFICATE`, `APICERTIFICATEKEY` | Paths to the TLS certificate and key (production only). |
+| `HOST`, `PORT`, `DIALECT` | MySQL connection settings. |
+| `DBUSERNAME`, `DBPASSWORD` | MySQL credentials. |
+| `CREDENTIALSTABLE`, `FWAPITABLE`, `NOTIFICATIONSDB` | MySQL databases/tables consumed by the API. |
+| `EMAILNOTIFICATIONSDBUSERNAME`, `EMAILNOTIFICATIONSDBPASSWORD` | Credentials for the notifications database. |
+| `MAILRECIPIENT` | Default recipient for mail notifications. |
+
+## API reference
+
+The formal contract lives in [`OpenAPI-based_API-MES-INFO_Documentation.yml`](./OpenAPI-based_API-MES-INFO_Documentation.yml). The tables below summarize the available methods. Dates in the changelog follow the convention **DD/MM/YYYY**.
 
 ### Batch
 
-Information from batches can be return from either from MES or REPMES databases. REPMES request are highly encourage for batch information because barely any application needs real-time data. The methods for batch are thus:
-
-- batchinfo (for MES and REPMES routes):
-    - this query the information of the status of batches. This method can be used to query data from multiple batches at once and, depending of the route use, the information returned will be different:
-            - REPMES: data about the last step and handle where a TrackOut occur, new part type, old part type, status (i.e. active or otherwise), quantity of pieces up to the last TrackOut operation, case size, capacitance, voltage, semifinished new part type.
-            - MES: the same information as for the REPMES route but as it appears in the Factory Works Client, so, this is up-to-date information. It also returns the current rule being executed (or waiting to be executed), the time since a batch change the rule applied to it process plan it has assing.
-
-- batchattrib (for REPMES only):
-    - this query the information of all attributes a batch has up to the last TrackOut. It returns the attribute, its value, the date when it was assign (or modified), the step and the handle. This method accepts multiple batches but is advised to query for not more than 100 batches as this table used is one of the least optimized to handle large amount of parameter in an IN condition.
-
-- batchstep (for REPMES only):
-    - returns information of when a batch was process at a particular step up to the last TrackOut, shift, operator quantity of pieces at each step, equipment, handle, quantity of scrap when it left a step and handling time. This method accepts multiple batches.
-
-- batchdefects (for MES only):
-    - returns the amount of units of scrap and good units at each step up to the last TrackOut, how many were processed in that step, how many were tested (if at all), the operator that entered the amounts to the client, shift and of remnant units in the Assembly plant (this is a portion of the good units that were left out to ship "standard reels"; for example if the total of good units after the Complete step are 11600 for a case C/D/E product with a type "R" reel, then 100 units will be left out of the total shipped to the client because the amount of standard reels in this case -a reel with 500 units- that returns a integer for the operation 11600/500 is 230 or 11500 units). This method can accept multiples batches.
-
-- batchtestresults (for REPMES only):
-    - returns the values for a tested perfomed on a batch, step, median, mean, standard deviation, operator that performed the test, date and the result of the test (PASS or FAIL). This method can accept multiples batches.
-
+| Method | Routes | Description |
+| --- | --- | --- |
+| `batchinfo` | MES, REPMES | Status of one or more batches: last step and handle of the last TrackOut, new/old part type, active status, piece count up to the last TrackOut, case size, capacitance, voltage, and semifinished part type. The MES route adds live data (current rule, time on that rule, assigned process plan). |
+| `batchattrib` | REPMES | All attributes a batch has up to the last TrackOut, with value, assignment/modification date, step, and handle. Accepts multiple batches (≤ 100 recommended, as the underlying table handles large `IN` lists poorly). |
+| `batchstep` | REPMES | Per-step history up to the last TrackOut: shift, operator, piece count, equipment, handle, scrap on exit, and handling time. Accepts multiple batches. |
+| `batchdefects` | MES | Scrap and good units per step up to the last TrackOut, units processed/tested, operator, shift, and Assembly-plant remnant units (good units held back so shipments are whole "standard reels"). Accepts multiple batches. |
+| `batchtestresults` | REPMES | Test results per batch/step: median, mean, standard deviation, operator, date, and PASS/FAIL. Accepts multiple batches. |
+| `batchrecipeinfo` | MES | Recipe assigned to a step for a batch: processing status, step name, and parameter value. One batch at a time. |
 
 ### Products
 
-- processplan (for MES only):
-    - returns information about the process plans assing to a product. Only if a product is active and has an active process plan data will be returned. The information returned is the person that created or modified a process plan, current version, old and new part type and the process plan(s) name(s). Information for multiple products can be requested.
-
-- productattrib (for MES only):
-    - returns attributes assign to a product. These are irrespective of the batch or step and are the standard, out-of-the-box attributes assing by Engineering; for batch attributes the batchattrib method would be prefered. The informtation returned is current version, person who created or modified the current version, the name of the attribute and its magnitude. Multiples products can be sent to this method.
-
+| Method | Route | Description |
+| --- | --- | --- |
+| `processplan` | MES | Process plans assigned to a product (active products with an active plan only): creator/modifier, current version, old/new part type, and plan name(s). Accepts multiple products. |
+| `productattrib` | MES | Standard out-of-the-box product attributes assigned by Engineering (not batch/step specific): current version, creator/modifier, attribute name, and magnitude. Accepts multiple products. |
 
 ### Equipment
 
-- eqpattrib (for MES only):
-    - returns attributes assign to equipments; also, who created or modified the current version of the equipment, the description, the current batch loaded into it, the current state (e.g. IDLE), current capacity, user that interacted with it and the step it is assign to. Multiple equipments can be query at the same time.
+| Method | Route | Description |
+| --- | --- | --- |
+| `eqpattrib` | MES | Equipment attributes plus creator/modifier, description, currently loaded batch, current state (e.g. `IDLE`), capacity, last user, and assigned step. Accepts multiple equipments. |
 
+### Buffers
+
+| Method | Route | Description |
+| --- | --- | --- |
+| `updatelocator` | others (PUT) | Updates location data and status (enable/disable, available/unavailable) on `FWCATNS_LOCATIONS`. |
+| `createlocator` | others (POST) | Creates a new entry on `FWCATNS_LOCATOR` and assigns it to a buffer. |
+| `availablelocators` | others (GET) | Available locations in a buffer and their count. Value is encoded in the URL, e.g. `.../availablelocators/RABUFFER`. |
+| `getLocationInformation` | others (GET) | General buffer search by `buffer` and `status`, with an optional initial/final location range. |
 
 ### Miscellaneous
 
-- rejectcode (for MES only):
-    - returns the rejects code for a specific step, their description and units. This method only accepts 1 value at a time and only accepts GET requests. The value search is encoded in the url, like so https://10.0.51.253:2000/rejectcode/S_ASO_Weld
+| Method | Description |
+| --- | --- |
+| `rejectcode` | Reject codes, descriptions, and units for a step. One value, encoded in the URL, e.g. `.../rejectcode/S_ASO_Weld`. |
+| `getEntireXStatus` | Checks whether the EntireX service is running; returns `OK` or `503` with the current status. |
+| `getsoinfoentirex` | Returns Shop Order information and doubles as an EntireX health check. |
+| `generatesessionjwt` / `verifyjwt` / `clearsessionjwt` | Issue, validate, and clear a session JWT delivered as an `HttpOnly`, `Secure` cookie. |
+| `sendmail` | Sends mail notifications (e.g. alerting IT when a VB6 project is updated). |
+| `getPaProductForTols` / `getPaProductDimensions` | PA products and their tolerance limits / design values from `fw_extended_custom_values.pressing_dimensions_parameters`. |
+| `updatePressingProductTols` | Updates length/width/thickness tolerances for Pressing products via the generic `updateValuesOnDB` helper. |
+| `getCurrentWipLotsInPlant` | Active/on-hold lots for a plant, using a 12-month window (`ADD_MONTHS(CURRENT_DATE, -12)`), for cases where REPMES lags real time. |
 
-<span style="font-weight:700;font-size:9px">
-    (Dates follow the convention DD/MM/YYYY)
-</span>
+---
 
-# Changes done on 12/06/2022
-- Added a "landing page" that serves as instructive for developers about how the API works and what can it do.
+# Changelog
 
+_Dates follow the convention DD/MM/YYYY. Some later entries were recorded in MM/DD/YYYY; they are kept as originally written._
 
-# Changes done on 12/08/2022
-- Added a misc method to search for the reject codes of a specific path.
+## Changes done on 12/06/2022
+- Added a landing page that serves as an instructive for developers about how the API works and what it can do.
+
+## Changes done on 12/08/2022
+- Added a miscellaneous method to search for the reject codes of a specific path.
 - Added the explanation for that method on the landing page.
-- Fix minor typos for some explanations
+- Fixed minor typos in some explanations.
 
+## Changes done on 01/05/2023
+- Added methods to manage buffers. These update information about locations on the `FWCATNS_LOCATIONS` table and are reachable through the "others" route:
+    - **updatelocator**: changes location data and status (enable, disable, available, unavailable). Each JSON element needs four values — the location to update, the batch (usually `INVALID` or `NULL`), and the Occupied and Capacity flags (`0` or `1`) — plus the user making the change. Element keys are numbered only for convenience; the inner key names are mandatory and must not be renamed.
 
-# Changes done on 01/05/2023
-- Added a methods to manage buffers. Methods were created to update information about locations on the table FWCATNS_LOCATIONS, this methods are accesible through the "others" route. The methods are:
-    - updatelocator: use to change information of locations and to change their status (able, disable, availabel, unavailable). This method needs 4 values for each JSON element: Location to update, batch (usually it will be either "INVALID" or NULL values) and Occupied and Capacity flag (that takes 0 or 1 values). It also needs an element that shows the user that is making the modifications, the image below shows an example, note that the number for the key of each element don't really matter, as they don't necessarily need to be numbers, also, the names for the keys inside each element ARE MANDATORY AND SHOULD NOT BE NAME IN ANY OTHER WAY.
+    ![Example of the JSON for updatelocator](img/peticion-PUT-locators.png "Example of how the JSON for the updatelocator method must be formed")
 
-    ![Alt text](img/peticion-PUT-locators.png "Example of how the JSON for the method updatelocator needs to be form")
+    - **createlocator**: creates a new entry on the `FWCATNS_LOCATOR` table when new locations must be added to a buffer. Needs the locator name, the buffer it is assigned to, and the user who created it. The same rule about mandatory key names applies.
 
+    ![Example of the JSON for createlocator](img/peticion-POST-locators.png "Example of how the JSON for the createlocator method must be formed")
 
-    - createlocator: create a new entry on the FWCATNS_LOCATOR table. Is used when new locations need to be added to a particular buffer, this method needs the locator name and the buffer to it will be assign; we also need to specify the user that created the new locations.the image below shows an example, note that the number for the key of each element don't really matter, as they don't necessarily need to be numbers, also, the names for the keys inside each element ARE MANDATORY AND SHOULD NOT BE NAME IN ANY OTHER WAY.
+    - **availablelocators**: returns the locations available in a buffer and their count. The search value is encoded in the URL, e.g. `.../availablelocators/RABUFFER`.
 
-        ![Alt text](img/peticion-POST-locators.png "Example of how the JSON for the method createlocator needs to be form")
+## Changes done on 02/01/2023
+- Changed `batchinfo` into a standard GET method so the search value can travel in the URL instead of a request body.
 
+## Changes done on 24/02/2023
+- Added `getLocationInformation`, a more general buffer search that complements the other buffer methods. It takes two mandatory parameters — `buffer` (which of the three buffers to search) and `status` (all created locations, or only enabled/disabled) — plus an optional initial/final location range that narrows the response.
 
-    - availablelocators: returns the locations available in a particular buffer and the quantity of locations availables. The value search is encoded in the url, like so https://10.0.51.253:2000/availablelocators/RABUFFER
+    ![How the initial/final location parameters affect the response](img/peticion-GET-locations-general.PNG "Pseudocode explaining how the initial/final location parameters affect what the API returns")
 
+## Changes done on 13/03/2024
+There were many changes since the previous commit, grouped here as improvements to functionality and stability.
 
-# Changes done on 02/01/2023
-- changed the batchinfo to be a standard get method, so the value search could be in the URL, instead of sending a body.
+- Added `batchrecipeinfo`, which returns the recipe assigned to a step for a batch: `PROCESSINGSTATUS`, `STEPNAME`, and `PARAMETER_VALUE_STRING` (the recipe value). One batch at a time; GET method.
+- Removed the extra message that some methods (e.g. `getBatchActualPosition`) used to append to the response — it was counterproductive and unnecessary. The response is now just the queried data.
 
+## Changes done on 16/11/2024
+- Introduced environment variables. Two env files (not committed, for security) hold production and development configuration.
+- SQL now reads its values from those environment variables instead of hard-coded values.
+- Created a model for the connection-strings table in MySQL, used to retrieve the Oracle connection strings. This became necessary after the Node.js update, which rejected the old connection method.
+- Every method now runs two lookups before the Oracle query: one for the credentials (REPSALPROD vs. MESSALPROD) and one for that database's connection string. Additional Oracle databases can be added the same way.
+- Miscellaneous security and stability fixes.
 
-# Changes done on 24/02/2023
-- added a new method (getLocationInformation) that search information from the buffers depending in the user input. This not substitues the other buffer related method, because this one is more general in its usage and can manage different kind of petitions. This method have two mandatory parameter: buffer and status; buffer means which of the three buffers should it search in, status mean if it should return all locations that are created or only enable/disable. A third optional parameter is the initial and final locations. If a user wants to search for an specific range of locations, they change how the API response, like so
+## Changes done on 16/11/2024 (bis)
+- Fixed `package.json`: the production and development env files were swapped, so production used development variables and vice versa.
 
-    ![Alt text](img/peticion-GET-locations-general.PNG "pseudocode explaining how the parameter of initial and final locations affects what the API returns.")
+## Changes done on 28/11/2024
+- Began documenting the Factory Works API. Work in progress — some pages are reachable but still show dummy information.
+- Added `getEntireXStatus`, which checks whether EntireX is running by calling its API. A `true` response is reported as `OK`; anything else returns `503` with a message describing the service status.
 
+## Changes done on 01/12/2024
+- Added environment variables for the certificate and certificate-key files, for security.
+- Added an env variable indicating whether the server runs in dev or prod mode, so it knows whether to load those files.
 
-# Changes done on 13/03/2024
-There are so many changes since the last commit, so we will group then with the following reason:
-    - Changes to improve functionality and stability of the API.
+## Changes done on 01/12/2024 (bis)
+- Adjusted variables in `app.js`: in production, some variables were not being written/read correctly.
 
-The newest addition is the method batchrecipeinfo. This method searches information about the recipe assigned to a step for a batch, it returns:
-    - PROCESSINGSTATUS.
-    - STEPNAME.
-    - PARAMETER_VALUE_STRING (or the value for that recipe).
-This method can process only 1 batch at a time. Is a GET method.
+## Changes done on 01/27/2025
+- Added `/getsoinfoentirex/:shopOrderNbr?` on the "others" route. It returns information about a Shop Order and, as a bonus, helps confirm whether EntireX is up.
 
-We changed the response of some of the methods:
-    - The additional message sent with some of the methods (like getBatchActualPosition) is not longer sent. It was counterproductive (And, honestly, unncecessary). So now, the message is only the information returned by the query.
+## Changes done on 02/11/2025
+- Modified `getBatchActualPositionSingle` on the `mes` route so it also returns the current processing status of the searched lot — needed by a web app that queries lots.
+- Added `app.use(cors())` to avoid problems when consuming the API from localhost.
 
+## Changes done on 03/20/2025
+- Added methods to generate (`generatesessionjwt`) and validate (`verifyjwt`) JSON Web Tokens (POST methods).
 
-# Changes done on 16/11/2024
-- Added environment variables to the API: added two files (that are not commited to the repository for security reasons) one used during production and the other when debugging or modifying/adding features.
-- With these environment varible I substituted the way SQL is used: values are read from the environmental variables and no longer from hard-coded values.
-- Created a new model for the connection strings table on MySQL: this is used to retrieved the string for the Oracle connections, because after NodeJS was updated it was throwing an error about how the old way of connecting was doing it.
-- Change all method to use two queries before executing the Oracle query: one query is for returning the credentials depending on whether or not the database to be used is REPSALPROD or MESSALPROD; the other, is to return the connection string for that database (depending of the use from the API other Oracle databases will be added using this same approach).
-- Some fixes to security and stability.
+    Request body for `generatesessionjwt`:
 
+    ```json
+    {
+      "UserID": "user",
+      "UserName": "User Name",
+      "UserPlant": "plant",
+      "RequestAppName": "app-name"
+    }
+    ```
 
-# Changes done on 16/11/2024 BIS
-- Modified package.json file: production and development env files were switch up, so for production it was using the development variable, and for development it was using production's.
+    Request body for `verifyjwt`:
 
+    ```json
+    {
+      "Token": "a-230plus-string-representing-the-generated-token"
+    }
+    ```
 
-# Changes done on 28/11/2024
-- Began to add the documentation for the Factory Works API. This is a WIP right now, but some pages can be access, but with dummy information.
-- Added a new method call getEntireXStatus; this method checks if the EntireX service is running or not by sending a request to its API. If the response from the EntireX API is a "true", then we respond with a "OK". For any other response we send the status code 503 (Service not available) and a message telling the user what is the status of the service.
+- At this point the token was stored as a plain key/value pair in the browser's `localStorage`. Moving it to dedicated cookie storage was flagged as a priority, but generation/validation was already complete and functional. *(Superseded by the 04/21/2026 changes.)*
 
+## Changes done on 04/08/2025
+- Added `updatePressingProductTols` to update length/width/thickness tolerances for Pressing products. It relies on a new, table- and database-agnostic helper, `updateValuesOnDB`. This is a PUT method whose body must be:
 
-# Changes done on 01/12/2024
-- Added env variables for the certificate and certificate key file. This is for security reasons.
-- Added a new env varible that tell the server if it's running in dev or prod mode; this is to know if it should use those files or not.
+    ```json
+    {
+      "DESIGN_ANODE_LENGTH": "decimal",
+      "DESIGN_ANODE_WIDTH": "decimal",
+      "DESIGN_ANODE_THICKNESS": "decimal",
+      "MIN_ANODE_LENGTH": "decimal",
+      "MIN_ANODE_WIDTH": "decimal",
+      "MIN_ANODE_THICKNESS": "decimal",
+      "MAX_ANODE_LENGTH": "decimal",
+      "MAX_ANODE_WIDTH": "decimal",
+      "MAX_ANODE_THICKNESS": "decimal",
+      "LOW_LENGTH_TOL": "decimal",
+      "LOW_WIDTH_TOL": "decimal",
+      "LOW_THICK_TOL": "decimal",
+      "HIGH_LENGTH_TOL": "decimal",
+      "HIGH_WIDTH_TOL": "decimal",
+      "HIGH_THICK_TOL": "decimal",
+      "MODIFIEDBY": "UserID on Factory Works",
+      "PA_PART_TYPE": "ProductName on Factory Works"
+    }
+    ```
 
+- `updateValuesOnDB` works with any table already supported by the API. To support a new table, create its model first (see `activityportal-valid-users.js` for an example). `databaseModel` selects the model; `valuesToUpdate` holds the fields to update (keys must match the column names exactly); `whereClauseValues` holds the values used in the `WHERE` clause (same rules apply). The method has no cap on how many records it can update in one request, so larger requests take longer. Adding equivalent create/delete helpers is not out of the question.
 
-# Changes done on 01/12/2024 BIS
-- Adjusments to variables in the app.js file, when running the server on a production environment some variables were not written/read correctly.
+## Changes done on 05/26/2025
+- Added `sendmail` on the "others" route. By default it notifies IT when a VB6 project used in Ceramics (e.g. LQPPI) is updated and pushed to its repository.
 
+## Changes done on 07/17/2025
+- Added `getPaProductForTols` on the "others" route: returns all PA products available in the MySQL table `fw_extended_custom_values.pressing_dimensions_parameters`. Intended for a web page that will replace the existing engineering-activities page.
+- Added `getPaProductDimensions` on the "others" route: returns tolerance limits and design values for those same PA products.
+- Added `verifyIsRepoHasBeenModified` on the "others" route: uses GitHub's API to read the last-push time of a repository. If the value stored in the database is older, it updates the database with the new push time and emails the recipients to alert them that a newer version is available.
+- Added `getCurrentWipLotsInPlant` on the `mes` route. Created because REPMES can take ~12 hours to update some lots, which is too slow for an application that tracks urgent products and WIP on the shop floor. It returns all active or on-hold lots for the requested plant, using a 12-month window (`ADD_MONTHS(CURRENT_DATE, -12)`).
 
-# Changes done on 01/27/2025
-- Added a method (On the _others_ route) called `/getsoinfoentirex/:shopOrderNbr?` that returns some information about a Shop Order, that, as a bonus, can help us check whether or not EntireX is up.
+## Changes done on 12/11/2025
+- Fixed a column name in `getCurrentWipLotsInPlant`: it read `DUMMY` where it should have read `NEWSTEP`.
 
+## Changes done on 04/21/2026
+- Improved the security of the session JWT mechanism:
+    - `generatesessionjwt` now sets the token as an `HttpOnly`, `Secure` cookie (`sessionId`) instead of returning it in plain text. The response body is now just `{ "MESSAGE": "OK" }`. This keeps client-side JavaScript from reading the token directly, reducing XSS exposure.
+    - Changed the CORS `origin` from the wildcard `"*"` to a regex matching any subdomain under `avxels.com` (`/^https:\/\/.*\.avxels\.com$/`), because browsers reject credentialed (cookie-bearing) requests when any origin is allowed.
+    - Added `clearsessionjwt` on the "others" route — a POST method with no body that expires and deletes the `sessionId` cookie (`Set-Cookie: sessionId=; Max-Age=0`). Client applications should call it on logout.
+    - Modified `verifyjwt` to read the token from the `sessionId` cookie instead of the request body. Since no body is needed, it is now a GET method. It returns `401` when the cookie is missing or the token is expired/invalid.
 
-# Changes done on 02/11/2025
-- Modified the `getBatchActualPositionSingle` method from the mesprod route. IT is going to use to query lots from a web app, and they needed the current processing status of the searched lot, something that previously wasn't return by the method.
-- added the line `app.use(cors())` (Line 29 on the app.js file) to avoid problems when consuming the API from localhost.
-
-
-# Changes done on 03/20/2025
-- Added a method to generate (`generatesessionjwt`) and validate (`verifyjwt`) JSON Web Tokens. These are POST methods. For the `generatesessionjwt`, the request body should be:
-
-          {
-            "UserID": "user",
-            "UserName": "User Name",
-            "UserPlant": "plant",
-            "RequestAppName": "app-name"
-          }
-
-
-For `verifyjwt`, the request body should be:
-
-          {
-            "Token": "a-230plus-string-representing-the-generated-token"
-          }
-
-
-- As for now, the token is stored as a normal key-value pair on the localStorage of the browser; it should be imperative to try to store it on the dedicated cookieStorage as this should be treated as such, but the generation/validation of the token is complete and functional as expected.
-
-
-# Changes done on 04/08/2025
-- Added a method (`updatePressingProductTols`) to update tolerances for length, width and thickness for Pressing products, for this method a function to update records on tables on the different databases supported by this API was created and is called `updateValuesOnDB`. This is a PUT method, as such it should send a JSON as body of the request; for this method specifically, this JSON must be of the form:
-
-          {
-            "DESIGN_ANODE_LENGTH": value as decimal,
-            "DESIGN_ANODE_WIDTH": value as decimal,
-            "DESIGN_ANODE_THICKNESS": value as decimal,
-            "MIN_ANODE_LENGTH": value as decimal,
-            "MIN_ANODE_WIDTH": value as decimal,
-            "MIN_ANODE_THICKNESS": value as decimal,
-            "MAX_ANODE_LENGTH": value as decimal,
-            "MAX_ANODE_WIDTH": value as decimal,
-            "MAX_ANODE_THICKNESS": value as decimal,
-            "LOW_LENGTH_TOL": value as decimal,
-            "LOW_WIDTH_TOL": value as decimal,
-            "LOW_THICK_TOL": value as decimal,
-            "HIGH_LENGTH_TOL": value as decimal,
-            "HIGH_WIDTH_TOL": value as decimal,
-            "HIGH_THICK_TOL": value as decimal,
-            "MODIFIEDBY": UserID on Factory Work,
-            "PA_PART_TYPE": ProductName on Factory Work
-          }
-
-- Function `updateValuesOnDB` is table and database agnostic, meaning that it will work with any table so long as it already supported by the API. If a new table is to be supported the model should be created first (See file `activityportal-valid-users.js` to look at an example). Variable `databaseModel` let the function know which model should be use, again, this model should already exist on the API; `valuesToUpdate` is an JSON with all the fields that should be updated, the names of the keys should be the same as they are define on the table if they differ, an error would be thrown saying that the column(s) does not exists, the value should coincide with what is define on the table; `whereClauseValues` is another JSON with all the values that would appear on a WHERE clause in an standard SQL statement, what I said about key names and values for the other variable also apply here.
-
-It goes without saying that this method does not have a limit of how many units (i.e. each JSON correspond of a single record, to avoid confusion I will called them "units") can be send on the request, this implies that the request will take longer to process when many records need to be updated. Adding a similar function to delete and create records is not out of the question.
-
-
-# Changes done on 05/26/2025
-- Added the `sendmail` method on the "others" route. This will be used to send mails using some information Stephen McDonagh told us on [this ticket](https://help.avx.com/a/tickets/809023?current_tab=details); by default, this method sends a notification to IT when a VB6 project used in Ceramics (e.g. LQPPI) is updated and a push has been perfom on it repository on Github.
-
-
-# Changes done on 07/17/2025
-- Added the `getPaProductForTols` method on the "others" route. This will be used to return all PA products that are available on a MySQL table called fw_extended_custom_values.pressing_dimensions_parameters; this will be primarily used on a web page (That is currently being develop) that will substitute the existing https://fwrulesapi.avxels.com/eng-activities/main-page/.
-- Added the `getPaProductDimensions` method on the "others" route. This will be used to return tolerance limits and design values for all PA products that are available on a MySQL table called fw_extended_custom_values.pressing_dimensions_parameters; this will be primarily used on a web page (That is currently being develop) that will substitute the existing https://fwrulesapi.avxels.com/eng-activities/main-page/. Yes, is almost the same as the last entry.
-- Added the `verifyIsRepoHasBeenModified` method on the "others" route. Uses a GitHub command to retrieve some information about the repository (You can check [this](https://docs.github.com/es/enterprise-cloud@latest/rest/quickstart?tool=curl&apiVersion=2022-11-28) to know about GitHub's API). We compare the value of a column on a database with the time the repository was last pushed to the GitHub, if the value of the DB is older than what the GitHub command returns then we do two things: first, update the vlue on the DB with the push time return by the command; second, send and email to various recipients to alert that a new version of the program is available and update if necessary.
-- Added the `getCurrentWipLotsInPlant` method on the "mes" route, this was created to satisfy a request by Daniel Diaz. he told me that, for some reason, REPMES takes like 12 hours to update for some lots; since the information he needs is for a application that is critial to know what products are urgent on the shop floor and how much its on WIP they couldn't afford to wait that long. This method will returns all lots that are active or on hold for the plan that is send on the request. One important WHERE condition is that it will search for everything using a 12-month window (It uses ADD_MONTHS(CURRENT_DATE, -12)).
-
-
-# Changes done on 12/11/2025
-- Messed up on the name of a column in method `getCurrentWipLotsInPlant`. I wrote DUMMY when it was NEWSTEP.
-
-
-# Changes done on 04/21/2026 BIS
-- Moved the CORS allowed origin patterns from hardcoded regex literals to environment variables (`CORS_ALLOWED_ORIGIN_DEV` and `CORS_ALLOWED_ORIGIN_PROD`). These should be stored as plain regex pattern strings (without surrounding slashes) in the env files, for example:
+## Changes done on 04/21/2026 (bis)
+- Moved the CORS allowed-origin patterns from hard-coded regex literals to environment variables (`CORS_ALLOWED_ORIGIN_DEV`, `CORS_ALLOWED_ORIGIN_PROD`). Store them as plain regex strings (no surrounding slashes), for example:
     - `CORS_ALLOWED_ORIGIN_DEV=^http:\/\/localhost(:\d+)?$`
     - `CORS_ALLOWED_ORIGIN_PROD=^https:\/\/.*\.avxels\.com$`
-
-
-# Changes done on 04/21/2026
-- Improved the security of the session JWT mechanism:
-    - `generatesessionjwt` now sets the token as an `HttpOnly` and `Secure` cookie (`sessionId`) instead of returning it in plain text on the response body. The response body now only returns `{ "MESSAGE": "OK" }`. This prevents client-side JavaScript from accessing the token directly, reducing exposure to XSS attacks.
-    - Updated the CORS `origin` from the wildcard `"*"` to a regex that matches any subdomain under `avxels.com` (`/^https:\/\/.*\.avxels\.com$/`). This was necessary because browsers reject credentialed requests (i.e. those that include cookies) when the server allows any origin.
-    - Added a new method `clearsessionjwt` on the _others_ route. This is a POST method that requires no body; it instructs the browser to expire and delete the `sessionId` cookie immediately by responding with `Set-Cookie: sessionId=; Max-Age=0`. This should be called by client applications when a user logs out.
-    - Modified `verifyjwt` to read the token from the `sessionId` cookie instead of the request body. Because no body is needed, the method was also changed from POST to GET. It returns 401 if no cookie is present or if the token is expired/invalid.

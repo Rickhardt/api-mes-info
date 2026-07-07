@@ -1,6 +1,6 @@
 {
   "name": "api-mes-info",
-  "version": "2.0.0",
+  "version": "0.5.0",
   "description": "API that extracts information from MES.",
   "main": "index.js",
   "scripts": {
