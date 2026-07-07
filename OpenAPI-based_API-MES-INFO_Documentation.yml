@@ -1,0 +1,769 @@
+openapi: '3.0.3'
+info:
+  title: MES INFO API
+  description: |-
+    This API is intended to query diverse information from different databases, but mainly MESSALPROD and REPSALPROD.
+    The main purpose is to have a piece of software that makes some common queries to those database and avoid repeating the same thing in our applications.
+    There currently a 1.0 version of this API available here [https://fwrulesapi.avxels.com:2000](https://fwrulesapi.avxels.com:2000). This version is flagged as 1.0 because is intended
+    to be written using Typescript and using new regulations with what kind of packages we can use when developing using JS frameworks. That version is currently being used.
+
+    The terms `batch` and `lot`, from here on out, will be treated as the same thing and will be use interchangeably.
+  version: '1.0'
+  license:
+    name: Proprietary - Internal Company Use Only
+    url: https://www.kyocera-avx.com/
+  contact:
+    name: ITHelp
+    email: ithelp@kyocera-avx.com
+    url: https://help.avx.com/
+servers:
+  - url: http://localhost:2000
+    description: Development server
+  - url: https://kavx.pactflow.io
+    description: Virtual server (Port and name can vary if necessary)
+  - url: https://fwrulesapi.avxels.com:2000
+    description: Production server (Port and name can vary if necessary)
+tags:
+  - name: mes
+    description: Queries targeting the MESSALPROD database and topics are batches/lots, equipment, products and process plans. This is the production database and the one the Intelligent Client sees.
+  - name: other
+    description: |-
+      Queries that can target any other database (Including MESSALPROD and REPSALPROD) and vary about the topic (Recipes, users, etc.).
+      Is basically for miscellaneous methods that don't really query batch/lot information directly.
+  - name: repmes
+    description: Queries targeting the REPSALPROD database and mainly about batches/lots. This is a reporting database and is prefered when searching for lot information and real-time availability is not critical.
+paths:
+  /mes/batchinfo/{batchName}:
+    get:
+      tags:
+        - mes
+      summary: Gets the information from a single batch (a.k.a lot)
+      description: Returns information about a lot as seen on the Intelligent Client}
+      operationId: getBatchInfo
+      parameters:
+        - name: batchName
+          in: path
+          description: the lot we want to query
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LotInfo'
+        '400':
+          description: Invalid batch number.
+        '404':
+          description: Lot number not found.
+        default:
+          description: Unexpected error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /mes/batchstepcount/{batchName}:
+    get:
+      tags:
+        - mes
+      summary: Gets how many processes a lot has been going through until this query
+      description: Returns the number of steps a lot has been through. This includes steps where a lot needs to be processes more than once in it normal flow (Like Forming or Reforming)
+      operationId: getBatchstepcount
+      parameters:
+        - name: batchName
+          in: path
+          description: the lot we want to query
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LotStepCount'
+        '400':
+          description: Invalid equipment.
+        '404':
+          description: Equipment not found.
+        default:
+          description: Unexpected error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /mes/batchrulesquence/{batchName}:
+    get:
+      tags:
+        - mes
+      summary: Gets on what step and which rule index the lot is on the process plan.
+      description: |-
+        Each step has assigned a specific number of rules, in some cases (When processing a lot automatically) we need to know what the next rule to execute is. This can be known with the "rule index",
+        this is a zero-based index that can tells us if the lot is currently awaiting trackIn (index 0, typically) or results (index 3, typically)
+      operationId: getBatchrulesquence
+      parameters:
+        - name: batchName
+          in: path
+          description: the lot we want to query
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LotRuleSequence'
+        '400':
+          description: Invalid equipment.
+        '404':
+          description: Equipment not found.
+        default:
+          description: Unexpected error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /mes/currentwiplotsinplant/{plantname}:
+    get:
+      tags:
+        - mes
+      summary: Gets a list of the lots in a specific plant
+      description: |-
+        Returns all the lots on a plant. This means all steps assigned to that plant, this is similar to selecting `ELS_{AS|PR|PS}` dispatch area on the IntelligentClient.
+        This endpoint accepts a one-word argument instead of the the name of the step, is like a representation of what is done on that plant. The values accepted are: `PRESS`, `ANODE`, `CHEMICAL`, `ASSY`, `CONF`
+      operationId: getCurrentwiplotsinplant
+      parameters:
+        - name: plantname
+          in: path
+          description: the plant we want to query
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WipInPlant'
+        '400':
+          description: Invalid equipment.
+        '404':
+          description: Equipment not found.
+        default:
+          description: Unexpected error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /mes/wiplotsinstep/{plantname}:
+    get:
+      tags:
+        - mes
+      summary: Gets a list of the lots in a specific step
+      description: |-
+        Returns all the lots on a step with information similar to `batchinfo`. This endpoint is a little similar to `currentwiplotsinplant` but contrary to that one, this endpoint accepts a string that is the
+        name of a specific step (e.g "S_ASO_Vis100_LF"). It also accepts the suffix of the step name to, effectively, convert it to `currentwiplotsinplant` (Sending S_PRO_, for example—Remember the ending "_").
+      operationId: getWiplotsinstep
+      parameters:
+        - name: plantname
+          in: path
+          description: the plant we want to query.
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WipLotsInPlant'
+        '400':
+          description: Invalid equipment.
+        '404':
+          description: Equipment not found.
+        default:
+          description: Unexpected error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /other/processplan/{productName}:
+    get:
+      tags:
+        - other
+      summary: Gets the current active Process Plans
+      description: Returns information about the active Process Plans that are associated to a product
+      operationId: getProcessplan
+      parameters:
+        - name: productName
+          in: path
+          description: the Product ID we want to query (a.k.a "new" Product Type or "long" Part Number)
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProcessPlanInfo'
+        '400':
+          description: Invalid batch number.
+        '404':
+          description: Lot number not found.
+        default:
+          description: Unexpected error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /other/eqpattrib/{equipmentName}:
+    get:
+      tags:
+        - other
+      summary: Gets the attributes for given equipment(s)
+      description: Returns general information about the state of equipment(s) and the attribute specific for the type of equipment that it is (they are)
+      operationId: getEqpattrib
+      parameters:
+        - name: equipmentName
+          in: path
+          description: The complete name of the equipment (Not just the number)
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EquipmentAttribute'
+        '400':
+          description: Invalid equipment.
+        '404':
+          description: Equipment not found.
+        default:
+          description: Unexpected error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /other/productattrib/{productName}:
+    get:
+      tags:
+        - other
+      summary: Gets the attributes for given Product(s)
+      description: Returns general information about the attributes of products
+      operationId: getProductattrib
+      parameters:
+        - name: productName
+          in: path
+          description: the Product ID we want to query (a.k.a "new" Product Type or "long" Part Number) 
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProductAttribute'
+        '400':
+          description: Invalid equipment.
+        '404':
+          description: Equipment not found.
+        default:
+          description: Unexpected error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /other/currentstepsinplant/{plantname}:
+    get:
+      tags:
+        - other
+      summary: Gets a list of all the active steps in a specific plants
+      description: |-
+        Returns all steps available in a plant, it does not return their version though. This endpoint accepts a one-word argument similar to `currentwiplotsinplant`
+      operationId: getCurrentstepsinplant
+      parameters:
+        - name: plantname
+          in: path
+          description: the plant we want to query.
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StepsInPlant'
+        '400':
+          description: Invalid equipment.
+        '404':
+          description: Equipment not found.
+        default:
+          description: Unexpected error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /other/steprulecount/{stepname}:
+    get:
+      tags:
+        - other
+      summary: Gets how many rules a step has assigned
+      description: |-
+        This is somewhat similar to the `batchrulesquence` endpoint, just that this one tells how many rules a step has assigned, is just a count not a list of each individual rule.
+        It uses the current active version of a step
+      operationId: getSteprulecount
+      parameters:
+        - name: stepname
+          in: path
+          description: the step we want to query.
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StepRuleSequence'
+        '400':
+          description: Invalid equipment.
+        '404':
+          description: Equipment not found.
+        default:
+          description: Unexpected error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /other/handlesforprocessplan/{processPlan}:
+    get:
+      tags:
+        - other
+      summary: Gets all the handles a lot has to go through in a specific Process Plan
+      description: This can be used, for example, if you need to know what are the possible processes a lot that has assigned a specific Product can move to
+      operationId: getHandlesforprocessplan
+      parameters:
+        - name: processPlan
+          in: path
+          description: the Process Plan we want to query.
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HandlesInProcessPlan'
+        '400':
+          description: Invalid equipment.
+        '404':
+          description: Equipment not found.
+        default:
+          description: Unexpected error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /other/currentactiveproducts/{productType}:
+    get:
+      tags:
+        - other
+      summary: Gets all the active Products of the same type (Or, you could say, the same plant)
+      description: A List of the active products of a specific type, it is formatted to be used on a `<select>` element in web pages.
+      operationId: getCurrentactiveproducts
+      parameters:
+        - name: productType
+          in: path
+          description: the type of the Product that wants to be queried
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Products'
+        '400':
+          description: Invalid equipment.
+        '404':
+          description: Equipment not found.
+        default:
+          description: Unexpected error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /other/batchrecipeinfo/{productType}:
+    get:
+      tags:
+        - other
+      summary: Gets all the active Products of the same type (Or, you could say, the same plant)
+      description: A List of the active products of a specific type, it is formatted to be used on a `<select>` element in web pages.
+      operationId: getBatchrecipeinfo
+      parameters:
+        - name: productType
+          in: path
+          description: the type of the Product that wants to be queried
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Products'
+        '400':
+          description: Invalid equipment.
+        '404':
+          description: Equipment not found.
+        default:
+          description: Unexpected error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+components:
+  schemas:
+    LotInfo:
+        required:
+          - AppID
+          - ProcessingState
+          - ProductName
+          - OldPartType
+          - PlanName
+          - ComponentQty
+          - VendorLotId
+          - VendorId
+          - StepName
+          - Handle
+          - Location
+          - RuleName
+          - TimeHereSince
+          - Status
+        type: object
+        properties:
+          AppID:
+            type: string
+            example: A24N22WU
+          ProcessingState:
+            type: string
+            example: WaitingForUI
+          ProductName:
+            type: string
+            example: TJB226K1DSNJFDX
+          OldPartType:
+            type: string
+            example: TAJB22K20SNJ
+          PlanName:
+            type: string
+            example: S_AS_00BSTD00
+          ComponentQty:
+            type: integer
+            format: int64
+            example: 23251
+          VendorLotId:
+            type: string
+            example: W21M1BSU,24574,RA;
+          VendorId:
+            type: string
+            example: RJB226K1DBGSNN
+          StepName:
+            type: string
+            example: S_ASO_TapeReel_LF
+          Handle:
+            type: string
+            example: TapeReel_LF_Std
+          Location:
+            type: string
+            example: S_AS_071_BKD_879
+          RuleName:
+            type: string
+            example: AVX_AS_TapeReel_LFResults
+          TimeHereSince:
+            type: string
+            example: "20260625 054620000"
+          Status:
+            type: string
+            example: Active
+    ProcessPlanInfo:
+        required:
+          - PART_TYPE
+          - OLD_PART_TYPE
+          - OWNER
+          - REVISION
+          - PROCESSPLANNAME
+        type: object
+        properties:
+          PART_TYPE:
+            type: string
+            example: TJB226K1DSNJFDX
+          OLD_PART_TYPE:
+            type: string
+            example: TAJB22K20SNJ
+          OWNER:
+            type: string
+            example: JulioA
+          REVISION:
+            type: string
+            example: "8"
+          PROCESSPLANNAME:
+            type: string
+            example: S_AS_00BSTD00
+    EquipmentAttribute:
+        required:
+          - EQUIPMENTNAME
+          - OWNER
+          - DESCRIPTION
+          - STATE
+          - STEPID
+          - CAPABILITY
+          - CAPACITY
+          - USERNAME
+          - LOTNAME
+          - EQPTYPE
+          - ATTRIBUTE_NAME
+          - ATTRIBUTE_VALUE 
+        type: object
+        properties:
+          EQUIPMENTNAME:
+            type: string
+            example: S_AS_045_MOL_414
+          OWNER:
+            type: string
+            example: KupsaR
+          DESCRIPTION:
+            type: string
+            example: Moulding machine
+          STATE:
+            type: string
+            example: IDLE
+          STEPID:
+            type: string
+            example: S_AS_00BSTD00
+          CAPABILITY:
+            type: string
+            example: FULL
+          CAPACITY:
+            type: integer
+            format: int64
+            example: 0
+          USERNAME:
+            type: string
+            example: 56157 (FLOR B.)
+          LOTNAME:
+            type: string
+            example: A26N0RXU
+          EQPTYPE:
+            type: string
+            example: AS_045_MOL
+          ATTRIBUTE_NAME:
+            type: string
+            example: Activation_Date
+          ATTRIBUTE_VALUE:
+            oneOf:
+              - type: string
+                example: "2026-06-28T18:30:39.000Z"
+                nullable: true
+    ProductAttribute:
+        required:
+          - NAME
+          - REVISION
+          - OWNER
+          - ATTRIBUTE_NAME
+          - DESCRIPTION
+          - MAGNITUDE
+        type: object
+        properties:
+          NAME:
+            type: string
+            example: TJA106K1CRNJFDX
+          REVISION:
+            type: string
+            example: "2"
+          OWNER:
+            type: string
+            example: KlimosM
+          ATTRIBUTE_NAME:
+            type: string
+            example: "Pcs_Counts_Ref"
+          DESCRIPTION:
+            type: string
+            example: Reference to pieces counts table
+          MAGNITUDE:
+            type: string
+            example: TAJ_A
+    LotStepCount:
+        required:
+          - StepCount
+        type: object
+        properties:
+          StepCount:
+            type: integer
+            format: int64
+            example: 19
+    LotRuleSequence:
+        required:
+          - StepName
+          - SequenceActual
+        type: object
+        properties:
+          StepName:
+            type: string
+            example: S_PRO_Store
+          SequenceActual:
+            type: integer
+            format: int64
+            example: 0
+    StepRuleSequence:
+        required:
+          - CountRule
+        type: object
+        properties:
+          CountRule:
+            type: integer
+            format: int64
+            example: 5
+    WipInPlant:
+        required:
+          - APPID
+          - OLD_PART_NBR
+          - PROCESSINGSTATUS
+          - COMPONENTQTY
+          - STEPNAME
+          - HANDLE
+        type: object
+        properties:
+          APPID:
+            type: string
+            example: W22M1K5U
+          OLD_PART_NBR:
+            type: string
+            example: RAJB33K6R3SF
+          PROCESSINGSTATUS:
+            type: string
+            example: Active
+          COMPONENTQTY:
+            type: integer
+            format: int64
+            example: 25121
+          STEPNAME:
+            type: string
+            example: S_PRO_Reform
+          HANDLE:
+            type: string
+            example: Reform_3
+    StepsInPlant:
+        required:
+          - STEPNAME
+        type: object
+        properties:
+          STEPNAME:
+            type: string
+            example: S_ASO_Vis100_LF
+    WipLotsInPlant:
+        required:
+          - NEWHANDLE
+          - APPID
+          - STATUS
+          - COMPONENTQTY
+          - PRODUCTNAME
+          - REVSTATE
+          - OLDPARTTYPE
+          - STEPNAME
+          - HANDLE
+          - LOCATION
+          - PLANNAME
+          - TIMEHERESINCE
+        type: object
+        properties:
+          NEWHANDLE:
+            oneOf:
+              - type: string
+                example: "TapeReel_LF_Std"
+                nullable: true
+          APPID:
+            type: string
+            example: A26N05WU
+          STATUS:
+            type: string
+            example: Active
+          COMPONENTQTY:
+            type: integer
+            format: int64
+            example: 45307
+          PRODUCTNAME:
+            type: string
+            example: TJA335K1CRCJFCX
+          REVSTATE:
+            type: string
+            example: Active
+          OLDPARTTYPE:
+            type: string
+            example: TAJA3R3K16RCJ
+          STEPNAME:
+            type: string
+            example: S_ASO_Vis100_LF
+          HANDLE:
+            type: string
+            example: Vis100_LF_Rwk
+          LOCATION:
+            type: string
+            example: S_AS_VIS100_LF
+          PLANNAME:
+            type: string
+            example: S_AS_00BAUTO
+          TIMEHERESINCE:
+            type: string
+            example: "2026-06-28T18:30:39.000Z"
+    HandlesInProcessPlan:
+        required:
+          - STEP_HANDLE
+        type: object
+        properties:
+          STEP_HANDLE:
+            type: string
+    Products:
+        required:
+          - PRODUCTNAME
+          - PRODUCTLABEL
+        type: object
+        properties:
+          PRODUCTNAME:
+            type: string
+            example: TJC337K1JRLRFJX
+          PRODUCTLABEL:
+            type: string
+            example: TJC337K1JRLRFJX
+    Error:
+      type: object
+      properties:
+        RESPONSE:
+          type: string
+          example: El lote posiblemente tenga estado Finished o GSOP.
+      required:
+        - RESPONSE
+security:
+  - {}

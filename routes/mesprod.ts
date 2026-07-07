@@ -13,41 +13,22 @@ const router = express.Router();
 
 //Cuenta cuantos elementos del JSON tienen pares llave-valor de más (o de menos)
 //Se usa en las comprobaciones personalizadas.
-let contadorMalas = 0;
-let paramSent;
-const productQueriesKeys = ["PRODUCTO"];
-const batchQueriesKeys = ["BATCH"];
-const eqpQueriesKeys = ["EQUIPO"];
+let contadorMalas: number = 0;
+let paramSent: string = "";
+const productQueriesKeys: string[] = ["PRODUCTO"];
+const batchQueriesKeys: string[] = ["BATCH"];
+const eqpQueriesKeys: string[] = ["EQUIPO"];
 
 router.get(
   "/batchinfo/:batchName",
-  [
-    body()
-      .custom((body, { req }) => {
-        let tantalumLotNameRegEx = /[AJPRWXYZ]\d\d[KNM]\w\w\w\w$|\d{10}$/g;
-        let textMatchesRegEx;
-        paramSent = req.params?.batchName;
-
-        textMatchesRegEx = paramSent.match(tantalumLotNameRegEx);
-
-        if (textMatchesRegEx[0] === undefined || textMatchesRegEx[0] === "" || textMatchesRegEx[0] === null) {
-          return false;
-        } else {
-          return true;
-        }
-      })
-      .withMessage(
-        "El lote enviado no parece tener formato valido."
-      ),
-  ],
-  batchesController.getBatchActualPositionSingle
+  batchesController.getBatchActualPositionSingle,
 );
 
-router.get(
+/*router.get(
   "/processplan",
   [
     body()
-      .custom((body, { req }) => {
+      .custom((_, { req }) => {
         let specialCharactersRegEx = /[!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?']/;
 
         contadorMalas = 0;
@@ -77,7 +58,7 @@ router.get(
   "/eqpattrib",
   [
     body()
-      .custom((body, { req }) => {
+      .custom((_, { req }) => {
         contadorMalas = 0;
 
         Object.keys(req.body).forEach((element) => {
@@ -101,7 +82,7 @@ router.get(
       ),
 
     body()
-      .custom((body, { req }) => {
+      .custom((_, { req }) => {
         let specialCharactersRegEx = /[!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?']/;
 
         contadorMalas = 0;
@@ -131,7 +112,7 @@ router.get(
   "/productattrib",
   [
     body()
-      .custom((body, { req }) => {
+      .custom((_, { req }) => {
         contadorMalas = 0;
         //Expresión regular para determinar que string en JSON es una cadena válida para producto
         //de Proceso Químico o Ensamble
@@ -177,7 +158,7 @@ router.get(
       ),
 
     body()
-      .custom((body, { req }) => {
+      .custom((_, { req }) => {
         let specialCharactersRegEx = /[!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?']/;
 
         contadorMalas = 0;
@@ -201,21 +182,24 @@ router.get(
       ),
   ],
   productController.getProductAttributes
-);
+);*/
 
 router.get("/batchstepcount/:batchName", batchesController.getBatchStepCount);
-router.get("/batchrulesquence/:batchName", batchesController.getBatchRuleSequence);
-router.get("/steprulecount/:stepname", stepController.getStepRuleCount);
-router.get("/currentwiplotsinplant/:plantName", batchesController.getCurrentWipLotsInPlant);
-router.get("/currentstepsinplant", othersController.getActiveStepsInPlant);
-router.get("/wiplotsinstep", batchesController.getWipLotsInStep);
-router.get("/handlesforprocessplan", othersController.getHandlesForProcessPlan);
-router.get("/currentactiveproducts", productController.getCurrentActiveProducts);
-
 router.get(
-  "/batchrecipeinfo/:batchName",
-  batchesController.getBatchRecipeInfo
+  "/batchrulesquence/:batchName",
+  batchesController.getBatchRuleSequence,
 );
+// router.get("/steprulecount/:stepname", stepController.getStepRuleCount);
+router.get(
+  "/currentwiplotsinplant/:plantName",
+  batchesController.getCurrentWipLotsInPlant,
+);
+// router.get("/currentstepsinplant", othersController.getActiveStepsInPlant);
+router.get("/wiplotsinstep", batchesController.getWipLotsInStep);
+// router.get("/handlesforprocessplan", othersController.getHandlesForProcessPlan);
+// router.get("/currentactiveproducts", productController.getCurrentActiveProducts);
+
+router.get("/batchrecipeinfo/:batchName", batchesController.getBatchRecipeInfo);
 
 
 /****************************************************************************************************/
@@ -224,7 +208,7 @@ router.post(
   "/batchinfo",
   [
     body()
-      .custom((body, { req }) => {
+      .custom((_, { req }) => {
         contadorMalas = 0;
 
         Object.keys(req.body).forEach((element) => {
@@ -248,7 +232,7 @@ router.post(
       ),
 
     body()
-      .custom((body, { req }) => {
+      .custom((_, { req }) => {
         let specialCharactersRegEx = /[!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?']/;
 
         contadorMalas = 0;

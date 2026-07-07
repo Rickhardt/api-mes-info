@@ -1,6 +1,7 @@
 //third-party packages
 const express = require("express");
 const { body } = require("express-validator");
+const bodyParser = require("body-parser");
 
 //Custom references
 const apiInfoController = require("../controllers/api-info");
@@ -157,6 +158,7 @@ router.put(
 
 router.put(
   "/updatepressproducttols",
+  bodyParser.json({limit: '4gb'}),
   othersController.updatePressingProductTols
 );
 
